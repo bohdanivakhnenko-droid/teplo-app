@@ -1,5 +1,5 @@
 {
-  "name": "Тепло", "short_name": "Тепло", "description": "Трекер звичок", "lang": "uk", "dir": "ltr",
+  "name": "Сяйво", "short_name": "Сяйво", "description": "Трекер звичок", "lang": "uk", "dir": "ltr",
   "categories": ["health", "lifestyle", "productivity"],
   "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
   "background_color": "#e9ebf3", "theme_color": "#e9ebf3",
