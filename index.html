@@ -5,17 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Тепло: трекер звичок</title>
 <meta name="description" content="Трекер звичок, де кожна звичка це кольорова хмаринка. Без акаунта, працює без інтернету, дані лишаються на твоєму телефоні.">
+<link rel="canonical" href="https://bohdanivakhnenko-droid.github.io/teplo-app/">
+<meta property="og:url" content="https://bohdanivakhnenko-droid.github.io/teplo-app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Тепло">
 <meta property="og:locale" content="uk_UA">
 <meta property="og:title" content="Тепло: трекер звичок">
 <meta property="og:description" content="Кожна звичка це кольорова хмаринка. Без акаунта, дані лишаються на твоєму телефоні.">
-<meta property="og:image" content="og-image.jpg">
+<meta property="og:image" content="https://bohdanivakhnenko-droid.github.io/teplo-app/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Кольорове кільце, напис «Тепло» і м’які кольорові хмаринки">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="og-image.jpg">
+<meta name="twitter:image" content="https://bohdanivakhnenko-droid.github.io/teplo-app/og-image.jpg">
 <meta name="theme-color" content="#e9ebf3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -190,6 +192,13 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important;transition-delay:0s!important}}
 #view{transition:opacity .45s}.cheering #view{opacity:0}
 #tabs.away nav>i{opacity:0}
+.who-input{display:block;width:100%;height:60px;margin-top:20px;background:none;border:0;border-radius:0;padding:0;font:500 40px/52px var(--head);color:var(--ink);text-align:center;outline:none;user-select:text;-webkit-user-select:text;caret-color:var(--ink)}
+.who-input::placeholder{color:var(--ink50);opacity:1}.who-input.s{height:44px;margin-top:4px;font-size:28px;line-height:36px}
+#cheer .words{pointer-events:none}#cheer .words button{pointer-events:auto}
+#cheer .hello{position:absolute;inset:0;padding:0 24px calc(var(--bot) + 16px);display:flex;flex-direction:column;align-items:center;animation:none}
+#cheer .hello>*{animation:rise .9s var(--flow) backwards}#cheer .hello>:nth-child(1){animation-delay:.25s}#cheer .hello>:nth-child(2){animation-delay:.7s}#cheer .hello>:nth-child(3){animation-delay:1.15s}
+.hello figure{margin:auto 0;padding:16px 0;max-width:330px}.hello blockquote{margin:10px 0;font:500 21px/30px var(--head);text-wrap:balance}.hello .btn{flex:none}
+.hello.small figure{padding:6px 0}.hello.small blockquote{margin:6px 0;font-size:19px;line-height:25px}
 
 </style>
 </head>
@@ -284,11 +293,132 @@ const Logic=(()=>{
           if(p.kind==='week'){if(!int(p.n)||p.n<1||p.n>7)throw 0;return{since:p.since,kind:'week',n:p.n}}
           return{since:p.since,kind:'daily'}});
         return{id:String(h.id).replace(/[^\w-]/g,'')||Math.random().toString(36).slice(2),name:h.name.trim().slice(0,40),color:COLORS.includes(h.color)?h.color:'orange',from:h.from,plans,off:(h.off||[]).filter(x=>int(x.from)).map(x=>({from:x.from,to:int(x.to)?x.to:null})),done:marks(h.done),skip:marks(h.skip)}});
-      return{app:'teplo',v:1,habits,copy:int(o.copy)?o.copy:null};
+      return{app:'teplo',v:1,habits,copy:int(o.copy)?o.copy:null,user:o.user&&typeof o.user.name==='string'?{name:o.user.name.trim().slice(0,24),call:typeof o.user.call==='string'&&o.user.call.trim()?o.user.call.trim().slice(0,24):null}:null};
     }catch(e){return null}
   };
   return{toDay,parts,today,wd,monday,planAt,isOff,archived,weekMarks,due,day,pct,isWeekly,runs,streak,best,total,cheer,setPlan,parse,COLORS};
 })();
+
+// Ukrainian vocative for first names: Таня -> Таню, Богдан -> Богдане. Unknown shapes stay as they are.
+const Names=(()=>{
+  const X={ілля:'Ілле',ігор:'Ігорю',олег:'Олеже',лазар:'Лазарю',яків:'Якове',федір:'Федоре',антін:'Антоне',лев:'Леве',любов:'Любове',прокіп:'Прокопе',сидір:'Сидоре',нестор:'Несторе'};
+  const KEEP=/^(нінель|рахіль|мішель|ізабель|адель|етель|ніколь|кармен|аніта-марі|елізабет|марлен|рут|жаклін|катрін|мадлен|естер|мирабель|габріель)$/;
+  const one=w=>{const l=w.toLowerCase();if(X[l])return X[l];if(KEEP.test(l)||!/^[а-яіїєґ’'ʼ]{2,}$/.test(l))return w;
+    const cut=w.slice(0,-1),z=l.at(-1),y=l.at(-2);
+    if(z==='я')return cut+(/[іїаеоуєюяий’'ʼ]/.test(y)?'є':'ю');
+    if(z==='а')return cut+'о';
+    if(z==='о')return y==='к'?cut+'у':/[лрнвд]/.test(y)?cut+'е':w;
+    if(z==='й'||z==='ь')return cut+'ю';
+    if(/[кхґг]/.test(z))return w+'у';
+    if(/[бвджзлмнпрстфцчшщ]/.test(z))return w+(/[жчшщ]/.test(z)?'у':'е');
+    return w};
+  return{call:n=>{const t=String(n).trim().replace(/\s+/g,' ');return/^[\p{L}’'ʼ]+$/u.test(t)?one(t):t}};
+})();
+
+// 100 thoughts from Seneca, «Letters to Lucilius»: [letter.section, Ukrainian text].
+// Translated by Claude from the Forage edition, forage.com/seneca/letters, CC BY-SA 4.0. quotes-source.txt holds the English anchors.
+const QUOTES=[
+["1.1","Найганебніша втрата та, що сталася через недбалість."],
+["1.2","Тримайся кожної години. Що міцніше тримаєш сьогодні, то менше залежиш від завтра."],
+["1.2","Поки ми відкладаємо, життя минає."],
+["1.3","Усе навколо чуже, лише час наш."],
+["2.2","Хто скрізь, той ніде."],
+["2.3","Рослина, яку часто пересаджують, не набирається сили."],
+["2.6","Бідний не той, хто має мало, а той, хто хоче більшого."],
+["2.6","Яка межа багатства? Спершу мати необхідне, потім мати достатньо."],
+["3.2","Обговорюй із другом усе, але спершу добре подумай про самого друга."],
+["4.11","Ми надриваємось заради зайвого. Те, чого досить, завжди поруч."],
+["5.6","Хай той, хто заходить у дім, захоплюється нами, а не нашими меблями."],
+["5.9","Саме лише теперішнє ще нікого не зробило нещасним."],
+["6.4","Жодне добро не тішить, якщо немає з ким його розділити."],
+["7.8","Будь із тими, хто зробить тебе кращим. Приймай тих, кого можеш зробити кращими ти."],
+["7.8","Навчаючи інших, люди вчаться самі."],
+["9.9","Хто почав дружити заради вигоди, той заради вигоди й перестане."],
+["11.1","Вроджене можна пом’якшити вправами, але не подолати."],
+["12.5","Найприємніший вік той, що вже хилиться донизу, але ще не падає."],
+["12.9","Найщасливіший той, хто чекає завтрашнього дня без тривоги."],
+["13.3","Стійкість багато здобуває, коли їй кидають виклик."],
+["13.4","Ми частіше страждаємо в уяві, ніж насправді."],
+["13.4","Не страждай завчасно: те, чого ти боїшся, може ніколи не настати."],
+["13.10","Скільки всього прийшло неждано! А скільки очікуваного так і не з’явилося!"],
+["13.11","Може, станеться, а може, й ні. А поки що цього немає."],
+["13.12","Стримуй страх надією."],
+["14.16","Мудрий у кожній справі дивиться на намір, а не на наслідок."],
+["15.5","Хоч би що ти робив для тіла, швидше повертайся до душі."],
+["15.10","Коли бачиш, скільки людей попереду, згадай, скільки позаду."],
+["15.11","Постав собі межу, яку не захочеться перейти, навіть якщо буде змога."],
+["16.1","Навіть ясне треба зміцнювати щоденними роздумами."],
+["16.3","Філософія не в словах, а у вчинках."],
+["16.9","Дорога має кінець, а блукання безмежне."],
+["17.10","Часи змінюються, а «досить» завжди однакове."],
+["17.12","Вада не в речах, а в самій душі."],
+["18.8","Щоб доля не застала нас зненацька, звикаймо обходитися малим."],
+["18.15","У вогні важить не те, який він великий, а те, куди потрапить."],
+["19.7","Поки тобі всього мало, іншим буде мало тебе."],
+["20.2","Філософія вчить діяти, а не говорити."],
+["20.2","Найбільша ознака мудрості в тому, що вчинки не розходяться зі словами."],
+["23.3","Передусім навчися радіти."],
+["23.4","Повір, справжня радість річ серйозна."],
+["23.6","Дивись на справжнє добро й радій тому, що твоє."],
+["23.8","Треба вирішити, чого ми хочемо, і триматися цього."],
+["24.1","Нерозумно бути нещасним уже зараз лише тому, що колись ним станеш."],
+["24.2","Те, чого ти боїшся, або не велике, або не довге."],
+["24.12","Відділи речі від метушні навколо них, і побачиш: страшний у них лише сам страх."],
+["25.4","Те, що нам справді потрібно, або безкоштовне, або дешеве."],
+["27.3","Тривке лише те добро, яке душа знаходить у собі."],
+["27.8","Здоровий глузд не можна ні позичити, ні купити."],
+["28.1","Міняти треба душу, а не небо над головою."],
+["28.4","Важливо не куди прибуваєш, а ким прибуваєш."],
+["28.4","Ми народжені не для одного кутка: наша батьківщина весь цей світ."],
+["29.3","Що влучає випадково, те ще не майстерність."],
+["31.3","Є одне добро, причина й основа щасливого життя: довіряти собі."],
+["31.5","Праця живить шляхетні душі."],
+["31.5","Навіщо благання? Щастя створюй власноруч."],
+["33.8","Одна річ пам’ятати, інша річ знати."],
+["33.11","Істина відкрита для всіх, ніхто нею ще не заволодів."],
+["34.3","Значна частина доброти в тому, щоб хотіти стати добрим."],
+["35.4","Що має міцну основу, те не блукає."],
+["36.6","Доля не має влади над характером."],
+["37.4","Керуватимеш багатьма, якщо тобою керуватиме розум."],
+["38.1","Найбільше користі від розмови, бо вона входить у душу потроху."],
+["39.5","Природне має свою межу, а порожні бажання безмежні."],
+["44.6","Дивися не на те, звідки все йде, а на те, куди прямує."],
+["45.1","Зосереджене читання дає користь, розмаїте лише розважає."],
+["47.17","Хай краще тебе поважають, ніж бояться."],
+["48.2","Дружба робить усе спільним між нами."],
+["48.2","Живи для іншого, якщо хочеш жити для себе."],
+["50.6","Навіть покручений дуб можна випрямити."],
+["53.8","Визнати свої вади це вже ознака здоров’я."],
+["55.11","Друга треба мати в душі, а душа ніколи не буває далеко."],
+["59.18","Чого доля не дала, того вона й не забере."],
+["61.2","Старайся нічого не робити проти волі."],
+["62.1","Хоч би де я був, там я належу собі."],
+["62.3","Знехтувати всім може кожен, мати все не може ніхто."],
+["66.6","Оцінюй речі не за чужою думкою, а за їхньою природою."],
+["71.3","Хто не знає, до якої гавані пливе, тому жоден вітер не попутний."],
+["71.36","Подбаймо, щоб увесь наш час належав нам."],
+["72.3","Філософія не для вільної хвилини. Заради неї варто відкласти решту."],
+["75.4","Говорімо те, що відчуваємо, і відчуваймо те, що говоримо."],
+["75.7","Щасливий не той, хто це знає, а той, хто так робить."],
+["76.3","Поки живеш, учися жити."],
+["76.6","Ніхто ще не став мудрим випадково."],
+["77.20","Життя як вистава: важить не те, чи довга вона, а те, чи добре зіграна."],
+["78.13","Біль легкий, якщо уява нічого до нього не додає."],
+["79.18","Брехня тонка: придивися, і вона просвічує."],
+["80.3","Усе, що може зробити тебе кращим, уже при тобі."],
+["80.4","Що потрібно, щоб бути добрим? Хотіти."],
+["81.1","Навіть після поганого врожаю треба сіяти знову."],
+["81.19","Хто допоміг іншому, той допоміг собі."],
+["93.2","Життя довге, якщо воно повне."],
+["95.53","Наша спільнота як кам’яне склепіння: воно стоїть, бо камені тримають один одного."],
+["98.2","Душа сильніша за будь-яку долю."],
+["101.8","Хто щодня доводить своє життя до ладу, тому не бракує часу."],
+["101.10","Поспішай жити й вважай кожен день окремим життям."],
+["104.26","Ми не наважуємося не тому, що важко. Нам важко тому, що ми не наважуємося."],
+["116.8","Причина в тому, що не хочемо. «Не можемо» лише привід."],
+["119.7","Досить ніколи не буває мало."],
+["123.3","Ніхто не може мати все, що хоче. Але можна не хотіти того, чого не маєш."]
+];
 
 (()=>{
 'use strict';
@@ -316,7 +446,7 @@ const freq=(p,long)=>{
 
 /* ---------- data on the phone ---------- */
 const KEY='teplo.v1';
-let DB={app:'teplo',v:1,habits:[],copy:null},demoDay=null,broken=false;
+let DB={app:'teplo',v:1,habits:[],copy:null,user:null},demoDay=null,broken=false;
 const T=()=>demoDay??L.today();
 const load=()=>{try{const raw=localStorage.getItem(KEY);if(!raw)return;const o=L.parse(raw);if(o)DB=o;else{broken=true;localStorage.setItem(KEY+'.damaged',raw)}}catch(e){}};
 const store=()=>{if(DEMO)return true;try{localStorage.setItem(KEY,JSON.stringify(DB));return true}catch(e){return false}};
@@ -391,7 +521,7 @@ const gather=()=>[...view.querySelectorAll('[data-spot]')].map(el=>{let x=el.off
 const IC={plus:[3,3,'M7 0V14M0 7H14'],minus:[3,10,'M0 0H14'],check:[4,5.5,'M0 5L4 9L12 0'],close:[5,5,'M0 0L10 10M10 0L0 10'],back:[6.5,4,'M6 0L0 6L6 12'],next:[8,5,'M0 0L5 5L0 10'],
 gear:[3,4,'M9 4a2 2 0 1 0 0-4a2 2 0 0 0 0 4ZM5 12a2 2 0 1 0 0-4a2 2 0 0 0 0 4ZM0 2H7M11 2H14M0 10H3M7 10H14'],day:[2.8,2.8,'M7.2 14.4A7.2 7.2 0 1 0 7.2 0A7.2 7.2 0 0 0 7.2 14.4ZM4 7.4L6.3 9.7L10.5 5.1'],bars:[4,3,'M0 14V9M6 14V0M12 14V5'],
 skip:[5,4.5,'M7 5.5L0 0V11ZM10 0V11'],cal:[3.5,2.8,'M10 1.7H3a3 3 0 0 0-3 3V10.7a3 3 0 0 0 3 3H10a3 3 0 0 0 3-3V4.7a3 3 0 0 0-3-3ZM0 5.7H13M3.5 0V3M9.5 0V3'],edit:[4,4.3,'M0 11.7L.8 8.2L9 0L11.7 2.7L3.5 10.9Z'],
-box:[3.5,4,'M0 0H13V3.5H11.5V12H1.5V3.5H0ZM11.5 3.5H1.5M5 7H8'],up:[4,3.5,'M6 9.5V0M2.5 3.5L6 0L9.5 3.5M0 9.5V13H12V9.5'],down:[4,3.5,'M6 0V9.5M2.5 6L6 9.5L9.5 6M0 9.5V13H12V9.5'],share:[4.5,2.5,'M5.5 10V0M2 3.5L5.5 0L9 3.5M1.5 6.5H0V15H11V6.5H9.5'],home:[3.5,3.5,'M9.5 0H3.5A3.5 3.5 0 0 0 0 3.5V9.5A3.5 3.5 0 0 0 3.5 13H9.5A3.5 3.5 0 0 0 13 9.5V3.5A3.5 3.5 0 0 0 9.5 0ZM6.5 3.5V9.5M3.5 6.5H9.5']};
+box:[3.5,4,'M0 0H13V3.5H11.5V12H1.5V3.5H0ZM11.5 3.5H1.5M5 7H8'],up:[4,3.5,'M6 9.5V0M2.5 3.5L6 0L9.5 3.5M0 9.5V13H12V9.5'],down:[4,3.5,'M6 0V9.5M2.5 6L6 9.5L9.5 6M0 9.5V13H12V9.5'],share:[4.5,2.5,'M5.5 10V0M2 3.5L5.5 0L9 3.5M1.5 6.5H0V15H11V6.5H9.5'],me:[3,2.7,'M7 6.4A3.2 3.2 0 1 0 7 0A3.2 3.2 0 0 0 7 6.4ZM.5 14.2C.9 11 3.5 9.4 7 9.4S13.1 11 13.5 14.2'],home:[3.5,3.5,'M9.5 0H3.5A3.5 3.5 0 0 0 0 3.5V9.5A3.5 3.5 0 0 0 3.5 13H9.5A3.5 3.5 0 0 0 13 9.5V3.5A3.5 3.5 0 0 0 9.5 0ZM6.5 3.5V9.5M3.5 6.5H9.5']};
 const ic=n=>`<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path transform="translate(${IC[n][0]} ${IC[n][1]})" d="${IC[n][2]}"/></svg>`;
 const round=(icon,act,label,cls='',extra='')=>`<button class="round glass ${cls}" data-act="${act}" aria-label="${label}" ${extra}>${ic(icon)}</button>`;
 const mix=(rgb,k)=>rgb.split(',').map(v=>Math.round(+v+(255-v)*k)).join(',');
@@ -430,6 +560,20 @@ V.install=()=>{const web=inApp();const steps=web?[['gear','Натисни на �
   <div style="display:grid;gap:8px">${steps.map(([i,t])=>`<div class="line glass" style="height:56px;font-size:15px">${ic(i)}${t}</div>`).join('')}</div>
   <button class="link" data-act="web">Поки подивитися тут</button></div>`};
 
+// The person's name: asked once, can be skipped, changed in the settings
+const callOf=f=>(f.own!=null?f.own:Names.call(f.name)).trim().replace(/\s+/g,' ');
+const whoSize=n=>Math.max(18,Math.min(40,Math.floor((app.clientWidth-48)/(Math.max(1,n.length)*.6))))+'px';
+const nameHint=f=>callOf(f)?`${hail()}, ${esc(callOf(f))}!`:'Так я зможу вітатися з тобою';
+V.name=()=>{const f=S.form,set=DB.user!=null,W=app.clientWidth;
+  return`<div class="page free">${set?round('back','back','Назад'):'<div style="height:44px;flex:none"></div>'}
+  <div style="position:relative;padding:${app.clientHeight*.09}px 0 0"><i data-spot="a" data-c="orange" data-d="${W*.8}" style="position:absolute;left:24%;top:42%"></i><i data-spot="b" data-c="yellow" data-d="${W*.72}" style="position:absolute;left:80%;top:34%"></i><i data-spot="c" data-c="lilac" data-d="${W*.76}" style="position:absolute;left:62%;top:98%"></i>
+  <h2 tabindex="-1">Як тебе звати?</h2>
+  <input class="who-input" id="who" maxlength="24" placeholder="Ім’я" aria-label="Твоє ім’я" autocomplete="given-name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" style="font-size:${whoSize(f.name)}" value="${esc(f.name)}">
+  <p class="body" id="hail" aria-live="polite" style="margin-top:10px;min-height:24px">${nameHint(f)}</p>
+  <div id="own" ${f.own==null?'hidden':''} style="margin-top:20px"><label class="sub center" for="call" style="display:block">Як до тебе звертатися</label><input class="who-input s" id="call" maxlength="24" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${esc(f.own??'')}"></div>
+  <button class="link" id="fix" data-act="own" ${f.name.trim()&&f.own==null?'':'hidden'}>Звертатися інакше</button></div>
+  <div style="margin-top:auto;padding-top:24px"><button class="btn" id="saveme" data-act="saveme" ${f.name.trim()||set?'':'disabled'}>${set?'Зберегти':'Далі'}</button>${set?'':'<button class="link" data-act="noname">Пропустити</button>'}</div></div>`};
+
 V.empty=()=>{const rest=H().length>0,lost=S.restore;
   return`<div class="page ${rest?'':'free'}"><div style="flex:1;min-height:${rest?380:230}px;position:relative">
   <i data-spot="a" data-c="orange" data-d="330" style="position:absolute;left:27%;top:28%"></i><i data-spot="b" data-c="yellow" data-d="295" style="position:absolute;left:78%;top:34%"></i><i data-spot="c" data-c="lilac" data-d="285" style="position:absolute;left:24%;top:72%"></i><i data-spot="d" data-c="blue" data-d="315" style="position:absolute;left:74%;top:76%"></i>
@@ -456,7 +600,7 @@ V.today=()=>{
     return`<div class="page">${head}<div style="position:relative;width:${R}px;height:${R}px;margin:${Math.max(16,app.clientHeight*.07)}px auto 0" data-act="open">
       ${done.map((h,i)=>{const a=-Math.PI/2+i*2*Math.PI/done.length,k=done.length>1?R*.19:0;return`<i data-spot="${h.id}" data-c="${h.color}" data-d="${R*(done.length>1?.62:.8)}" data-o=".8" style="position:absolute;left:${R/2+k*Math.cos(a)}px;top:${R/2+k*Math.sin(a)}px"></i>`}).join('')}
       ${ring(1,R,{key:'closed'+t,t:R*.044,b:0,inner:`<span class="big">${r.done} з ${r.due}</span>`})}</div>
-      <h2 style="margin-top:36px">Усе зроблено</h2><p class="body" style="margin-top:4px">${n}-й повний день у ${MIN[m.m]}</p><button class="link" data-act="open">Показати звички</button></div>`}
+      <h2 style="margin-top:36px">Усе зроблено${me()?`, ${esc(me())}!`:''}</h2><p class="body" style="margin-top:4px">${n}-й повний день у ${MIN[m.m]}</p><button class="link" data-act="open">Показати звички</button></div>`}
   if(!list.length){const next=nextDue(d);
     return`<div class="page">${head}<div class="week">${strip}</div><div style="padding-top:${app.clientHeight*.17}px;position:relative"><i data-spot="rest" data-c="lilac" data-d="${W*1.15}" data-o=".5" style="position:absolute;left:50%;top:75%"></i>
     <h2>${past?'Був відпочинок':'Сьогодні відпочинок'}</h2><p class="body" style="margin-top:8px">За планом нічого немає.${next&&!past?`<br>Наступна звичка ${next}.`:''}</p></div>${past?back2today():''}</div>`}
@@ -536,7 +680,7 @@ V.habit=()=>{const h=byId(S.id),t=T(),m=L.parts(t),a=L.toDay(m.y,m.m,1),z=L.toDa
 
 V.settings=()=>{const n=H().filter(L.archived).length;const row=(i,a,t,c='')=>`<button class="line glass" data-act="${a}">${ic(i)}<span class="grow">${t}</span>${c}${ic('next')}</button>`;
   return`<div class="page free">${round('back','back','Назад')}<i data-spot="deco" data-c="lilac" data-d="270" style="position:absolute;right:75px;top:95px"></i><h1 tabindex="-1" style="margin:14px 0 22px">Налаштування</h1>
-  <div style="display:grid;gap:8px">${row('box','arch','Архів звичок',n?`<span class="tag glass">${n}</span>`:'')}${row('up','copy','Зберегти копію')}${row('down','load','Завантажити з копії')}</div>
+  <div style="display:grid;gap:8px">${row('me','who','Ім’я',DB.user?.name?`<span class="tag glass" style="max-width:150px;overflow:hidden">${esc(DB.user.name)}</span>`:'')}${row('box','arch','Архів звичок',n?`<span class="tag glass">${n}</span>`:'')}${row('up','copy','Зберегти копію')}${row('down','load','Завантажити з копії')}</div>
   <p class="sub" style="margin:16px 20px">${DB.copy==null?'Копії поки немає':`Остання копія: ${DB.copy===T()?'сьогодні':dm(DB.copy)}`}</p>
   <p class="sub center" style="margin-top:auto;padding:0 0 64px">Усі звички й позначки зберігаються лише на цьому телефоні. Зберігай копію, щоб не втратити їх, коли зміниш телефон.</p></div>`};
 V.arch=()=>{const list=H().filter(L.archived);
@@ -597,8 +741,17 @@ async function mark(id,d){
   toast(`Позначено: ${h.name}`,'Скасувати',()=>unmark(id,d));
 }
 const LEFT=n=>n===0?'На сьогодні все':n===1?'Залишилася одна звичка':`Залишилося ${['','','дві','три','чотири'][n]||n} ${pl(n,'звичка','звички','звичок')}`;
+async function stage(spots,html,auto,o,lock){
+  const y0=view.scrollTop;
+  app.classList.add('cheering');tabs.classList.add('off');view.inert=true;spots.forEach(s=>s.y+=y0);Field.sync(spots,o);
+  cheerEl.innerHTML=`${lock?'':'<button class="veil" data-act="cheer" aria-label="Далі" tabindex="-1"></button>'}<div class="words" role="status">${html}</div>`;cheerEl.classList.add('on');cheerEl.querySelector('#ct')?.focus({preventScroll:true});
+  requestAnimationFrame(()=>requestAnimationFrame(()=>cheerEl.querySelectorAll('[data-p]').forEach(e=>e.style.setProperty('--p',e.dataset.p))));
+  await new Promise(r=>{cheerDone=r;if(auto)setTimeout(r,auto)});cheerDone=null;
+  const w=cheerEl.querySelector('.words');w.animate?.([{opacity:1},{opacity:0,transform:'translateY(-10px)'}],{duration:calm.matches?1:260,fill:'forwards'});await wait(220);
+  cheerEl.classList.remove('on');cheerEl.innerHTML='';app.classList.remove('cheering');view.inert=false;shown='';
+}
 async function cheer(h,c){
-  const W=app.clientWidth,Ht=app.clientHeight,u=W/393,cx=W/2,cy=Ht*.38,o=Field.where(h.id)||{x:cx,y:cy},y0=view.scrollTop;
+  const W=app.clientWidth,Ht=app.clientHeight,u=W/393,cx=W/2,cy=Ht*.38,o=Field.where(h.id)||{x:cx,y:cy};
   const spot=(i,x,y,d,op=1)=>({id:i?`${h.id}~${i}`:h.id,c:h.color,x,y,d,o:op});let spots=[],html='',auto=0;
   const btn=`<div class="abs" style="bottom:calc(var(--bot) + 16px)"><button class="btn" data-act="cheer">Далі</button></div>`;
   const words=(t,p)=>`<div class="abs" style="top:${Ht*.64}px"><h2 style="font-size:36px;line-height:44px" id="ct" tabindex="-1">${t}</h2><p class="body" style="margin-top:8px">${p}</p></div>`;
@@ -611,13 +764,32 @@ async function cheer(h,c){
   if(c.type==='goal'){const n=c.n;for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n,R=n===1?0:n<4?90:112;spots.push(spot(i,cx+R*u*Math.cos(a),cy+R*u*Math.sin(a),(n===1?420:n<4?275:200)*u))}
     html=`${name}<div class="abs big" style="top:${cy-25}px">${n} з ${n}</div>${words('Тиждень виконано','До понеділка можна відпочивати,<br>потім почнеться новий відлік.')}${btn}`}
   if(c.type==='record'){spots=[spot(0,cx,cy,262*u)];html=`${name}<div class="abs" style="top:${cy-150*u}px;display:grid;justify-items:center">${ring(1,300*u,{key:'rec'+Date.now(),t:12,b:0,c:h.color,inner:`<span class="giant">${c.n}</span>`}).replace(/--g:[^"]*/,`--g:rgb(${RGB[h.color]})`)}</div>${words('Новий рекорд',`${days(c.n)} поспіль.<br>Попередній рекорд: ${c.prev}.`)}${btn}`}
-  app.classList.add('cheering');tabs.classList.add('off');view.inert=true;spots.forEach(s=>s.y+=y0);Field.sync(spots,o);
-  cheerEl.innerHTML=`<button class="veil" data-act="cheer" aria-label="Далі" tabindex="-1"></button><div class="words" role="status">${html}</div>`;cheerEl.classList.add('on');cheerEl.querySelector('#ct')?.focus({preventScroll:true});
-  requestAnimationFrame(()=>requestAnimationFrame(()=>cheerEl.querySelectorAll('[data-p]').forEach(e=>e.style.setProperty('--p',e.dataset.p))));
-  await new Promise(r=>{cheerDone=r;if(auto)setTimeout(r,auto)});cheerDone=null;
-  const w=cheerEl.querySelector('.words');w.animate?.([{opacity:1},{opacity:0,transform:'translateY(-10px)'}],{duration:calm.matches?1:260,fill:'forwards'});await wait(220);
-  cheerEl.classList.remove('on');cheerEl.innerHTML='';app.classList.remove('cheering');view.inert=false;shown='';
+  await stage(spots,html,auto,o);
 }
+
+/* ---------- greeting: the first opening of the day ---------- */
+const me=()=>DB.user?.name?DB.user.call||Names.call(DB.user.name):'';
+const hail=()=>{const h=new Date().getHours();return h<5?'Вітаю':h<12?'Доброго ранку':h<18?'Доброго дня':'Доброго вечора'};
+const HELLO='teplo.hello';let helloDay=null;
+const greeted=()=>{if(helloDay===T())return true;if(DEMO)return false;try{return localStorage.getItem(HELLO)===String(T())}catch(e){return false}};
+const markGreeted=()=>{helloDay=T();if(!DEMO)try{localStorage.setItem(HELLO,String(T()))}catch(e){}};
+// One thought a day at random; none comes back until all of them have been shown
+const thought=()=>{let seen=[];try{seen=JSON.parse(localStorage.getItem('teplo.quotes'))||[]}catch(e){}
+  if(!Array.isArray(seen))seen=[];const last=seen.at(-1);let left=QUOTES.filter(q=>!seen.includes(q[1].slice(0,24)));if(!left.length){seen=[];left=QUOTES.filter(q=>q[1].slice(0,24)!==last)}
+  const q=left[Math.floor(Math.random()*left.length)];if(!DEMO)try{localStorage.setItem('teplo.quotes',JSON.stringify([...seen,q[1].slice(0,24)]))}catch(e){}return q};
+async function hello(){
+  busy=true;markGreeted();hideToast();
+  const t=T(),W=app.clientWidth,Ht=app.clientHeight,small=Ht<640||W<350,u=Math.min(W/393,Ht/780)*(small?.85:1),q=thought();
+  const list=H().filter(h=>L.due(h,t)).slice(0,7),n=list.length,base=n?list.map(h=>({id:h.id,c:h.color,o:h.done[t]?1:.8})):[['a','orange'],['b','yellow'],['c','lilac'],['d','blue']].map(([id,c])=>({id,c,o:1})),k=base.length;
+  const spots=base.map((s,i)=>{const a=-Math.PI/2+i*2*Math.PI/k,R=k===1?0:k<4?50:66;return{...s,x:W/2+R*1.25*u*Math.cos(a),y:Ht*(small?.17:.235)+R*u*Math.sin(a),d:(k===1?300:k<4?215:172)*u}});
+  await stage(spots,`<div class="hello${small?' small':''}" style="padding-top:${Ht*(small?.32:.43)}px"><h2 id="ct" tabindex="-1" style="font-size:${me()?`min(${small?28:36}px,${whoSize(me()+'!')})`:small?'28px':'36px'};line-height:1.22">${hail()}${me()?`,<br>${esc(me())}`:''}!</h2>
+    <figure><figcaption class="sub">Роздуми на сьогодні</figcaption><blockquote>${esc(q[1])}</blockquote><p class="sub">Сенека, лист ${q[0].split('.')[0]}</p></figure><button class="btn" data-act="cheer">Почати день</button></div>`,0,undefined,true);
+  busy=false;render();
+}
+const editing=()=>S.view==='form'||S.view==='name';
+// Before five in the morning it is still last night, so the greeting waits
+const maybeHello=()=>{if(busy||editing()||S.view==='install'||sheetEl.classList.contains('on')||greeted()||new Date().getHours()<5||params.has('quiet'))return false;S.back=[];Object.assign(S,{view:'today',day:null,open:false,form:null});hello();return true};
+const askName=()=>{S.back=[];Object.assign(S,{view:'name',form:{name:'',own:null}});render()};
 
 /* ---------- copy of the data ---------- */
 async function saveCopy(){
@@ -631,7 +803,7 @@ async function saveCopy(){
 const picker=$('#file');
 picker.addEventListener('change',async()=>{const f=picker.files[0];picker.value='';if(!f)return;let o=null;try{o=f.size<8e6?L.parse(await f.text()):null}catch(e){}
   if(!o){sheet({title:'Це не копія «Тепло»',text:'Файл не відкрився, дані на телефоні не змінилися. Потрібен файл із назвою teplo-copy.',main:['Вибрати інший файл',()=>{closeSheet();picker.click()}],second:['Закрити',closeSheet]});return}
-  const put=()=>{closeSheet();if(change(()=>{DB=o})){root('today');toast('Дані завантажено')}};
+  const put=()=>{closeSheet();if(o.user==null)o.user=DB.user;if(change(()=>{DB=o})){root('today');toast('Дані завантажено')}};
   if(!H().length)return put();
   const n=o.habits.length;sheet({title:'Замінити дані?',text:`У копії${o.copy!=null?` від ${dm(o.copy)}`:''} ${n} ${pl(n,'звичка','звички','звичок')}.<br>Усе, що зараз є на телефоні, зникне.`,main:['Замінити',put],second:['Залишити як є',closeSheet]})});
 
@@ -641,7 +813,12 @@ const patch=()=>{const s=formState(),b=$('#save');$('#hint1').textContent=s.top;
 const fit=()=>{const n=$('#name');if(n){n.style.height='auto';n.style.height=n.scrollHeight+'px'}};
 const step=(d,dir)=>{if(S.per===0)return d+dir;if(S.per===1)return L.monday(d)+7*dir;const p=L.parts(d);return L.toDay(p.y,p.m+dir,1)};
 const A={
-  web(){try{localStorage.setItem('teplo.web','1')}catch(e){}root('today')},
+  web(){try{localStorage.setItem('teplo.web','1')}catch(e){}DB.user==null&&!H().length?askName():root('today')},
+  who:()=>go('name',{form:{name:DB.user?.name||'',own:DB.user?.call||null}}),
+  own(){S.form.own=callOf(S.form);$('#own').hidden=false;$('#fix').hidden=true;const c=$('#call');c.value=S.form.own;c.focus({preventScroll:true})},
+  noname(){if(change(()=>{DB.user={name:'',call:null}})){markGreeted();root('today')}},
+  saveme(){const f=S.form,first=DB.user==null,name=f.name.trim().replace(/\s+/g,' '),call=callOf(f);if(first&&!name)return;document.activeElement?.blur?.();
+    if(change(()=>{DB.user={name,call:name&&call&&call!==Names.call(name)?call:null}})){if(first){S.back=[];Object.assign(S,{view:'today',day:null,form:null});hello()}else{back();toast(name?`Приємно, ${me()}!`:'Ім’я прибрано')}}},
   new:()=>openForm(),preset:v=>{const p=PRE[v];openForm({name:p[0],color:p[1],kind:p[2],days:p[2]==='days'?[0,1,2,3,4]:[0,2,4]})},
   lost(){S.restore=!S.restore;shown='';render()},load:()=>picker.click(),copy:saveCopy,
   tab:v=>root(v==='0'?'today':'stats'),
@@ -678,9 +855,10 @@ app.addEventListener('pointerdown',e=>{held=false;const h=e.target.closest('.hab
 const drop=()=>{clearTimeout(holdT);if(start){start=null;view.querySelectorAll('.habit').forEach(h=>Field.press(h.dataset.id,1))}};
 app.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>10)drop()});for(const n of['pointerup','pointercancel'])app.addEventListener(n,drop);
 app.addEventListener('contextmenu',e=>{const h=e.target.closest('.habit');if(h){e.preventDefault();if(!held){clearTimeout(holdT);menuOf(h)}}});
-app.addEventListener('input',e=>{if(e.target.id!=='name')return;const v=e.target.value.replace(/\n/g,'');if(v!==e.target.value)e.target.value=v;S.form.name=v;fit();patch()});
-app.addEventListener('keydown',e=>{if(e.target.id==='name'&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
-app.addEventListener('focusout',e=>{if(e.target.id==='name')scrollTo(0,0)});
+app.addEventListener('input',e=>{const id=e.target.id;if(id==='who'||id==='call'){const f=S.form;f[id==='who'?'name':'own']=e.target.value;if(id==='who')e.target.style.fontSize=whoSize(e.target.value);$('#hail').innerHTML=nameHint(f);$('#fix').hidden=!f.name.trim()||f.own!=null;$('#saveme').disabled=!f.name.trim()&&DB.user==null;return}
+  if(id!=='name')return;const v=e.target.value.replace(/\n/g,'');if(v!==e.target.value)e.target.value=v;S.form.name=v;fit();patch()});
+app.addEventListener('keydown',e=>{if((e.target.id==='who'||e.target.id==='call')&&e.key==='Enter'){e.preventDefault();if(!$('#saveme').disabled)A.saveme();return}if(e.target.id==='name'&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
+app.addEventListener('focusout',e=>{if(e.target.matches('input,textarea'))scrollTo(0,0)});
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(sheetEl.classList.contains('on'))closeSheet();else if(cheerDone)cheerDone();else if(S.back.length&&!busy)back()});
 
 /* ---------- start ---------- */
@@ -688,16 +866,17 @@ const ios=()=>/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=()=>naviga
 const inApp=()=>/FBAN|FBAV|Instagram|Line\/|Telegram/.test(navigator.userAgent)||(ios()&&!/Safari\//.test(navigator.userAgent));
 function demo(){const q=params.get('day')?.split('-').map(Number);demoDay=q?L.toDay(q[0],q[1]-1,q[2]):L.today();const t=demoDay,a=t-22,m=(miss,to=t)=>{const r={};for(let d=a;d<=to;d++)if(!miss.includes(d-a+1))r[d]=1;return r},only=l=>Object.fromEntries(l.map(x=>[a+x-1,1]));
   const mk=(id,name,color,plan,done)=>({id,name,color,from:a,plans:[{...plan,since:a}],off:[],done,skip:{}});
-  DB={app:'teplo',v:1,copy:t-3,habits:[mk('d1','Зарядка','orange',{kind:'daily'},m([3,6,16])),mk('d2','Читати','yellow',{kind:'daily'},m([5,12,15])),mk('d3','Без цукру','blue',{kind:'daily'},m([9,11,19,22])),mk('d4','Англійська','green',{kind:'week',n:3},only([1,3,4,7,9,10,14,16,17,21,22])),mk('d5','Лягти до 23:30','lilac',{kind:'days',days:[0,1,2,3,4]},only([1,3,4,7,8,9,10,15,17,22]))]}}
+  DB={app:'teplo',v:1,copy:t-3,user:{name:'Таня',call:null},habits:[mk('d1','Зарядка','orange',{kind:'daily'},m([3,6,16])),mk('d2','Читати','yellow',{kind:'daily'},m([5,12,15])),mk('d3','Без цукру','blue',{kind:'daily'},m([9,11,19,22])),mk('d4','Англійська','green',{kind:'week',n:3},only([1,3,4,7,9,10,14,16,17,21,22])),mk('d5','Лягти до 23:30','lilac',{kind:'days',days:[0,1,2,3,4]},only([1,3,4,7,8,9,10,15,17,22]))]}}
 if(DEMO)demo();else load();
 let webOk=false;try{webOk=!!localStorage.getItem('teplo.web')}catch(e){}
 if(!DEMO&&ios()&&!standalone()&&!webOk&&!H().length)S.view='install';
-tabs.style.setProperty('--i',0);render();
+tabs.style.setProperty('--i',0);
+if(S.view!=='install'&&DB.user==null&&!broken)askName();else if(broken||!maybeHello())render();
 if(broken)sheet({title:'Дані не читаються',text:'Записи на телефоні пошкоджені. Вони збережені окремо, а зараз можна завантажити копію.',main:['Завантажити з копії',()=>{closeSheet();picker.click()}],second:['Почати заново',closeSheet]});
-let today0=T();const newDay=()=>{if(T()!==today0){today0=T();if(!busy&&S.view!=='form')root('today')}};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)newDay()});setInterval(newDay,30000);
-addEventListener('storage',e=>{if(e.key===KEY&&!DEMO&&!busy&&S.view!=='form'){DB={app:'teplo',v:1,habits:[],copy:null};load();shown='';render()}});
-let rw=0;addEventListener('resize',()=>{if(document.activeElement?.id==='name')return;clearTimeout(rw);rw=setTimeout(()=>{if(!busy)render()},120)});
+let today0=T();const newDay=()=>{if(T()!==today0){today0=T();if(!busy&&!editing())root('today')}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){newDay();maybeHello()}});setInterval(newDay,30000);
+addEventListener('storage',e=>{if(e.key===KEY&&!DEMO&&!busy&&!editing()){DB={app:'teplo',v:1,habits:[],copy:null,user:null};load();shown='';render()}});
+let rw=0;addEventListener('resize',()=>{if(document.activeElement?.matches?.('input,textarea'))return;clearTimeout(rw);rw=setTimeout(()=>{if(!busy)render()},120)});
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')&&isSecureContext&&!DEMO)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 
