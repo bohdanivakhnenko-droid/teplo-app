@@ -191,7 +191,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .frame{display:none}
 /* on a computer: show the app as a phone */
 @media (min-width:600px) and (min-height:500px){body{background:#d9dce7}#app{inset:auto;left:50%;top:50%;width:393px;height:min(852px,calc(100vh - 32px));margin:0;translate:-50% -50%;border-radius:44px;--top:34px;--bot:24px;box-shadow:0 30px 80px rgba(28,27,42,.14)}#sheet{bottom:16px}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01s!important;transition-delay:0s!important}}
+.calm *,.calm *::before,.calm *::after{animation-duration:.01s!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01s!important;transition-delay:0s!important}
 #view{transition:opacity .45s}.cheering #view{opacity:0}
 #tabs.away nav>i{opacity:0}
 .who-input{display:block;width:100%;height:60px;margin-top:20px;background:none;border:0;border-radius:0;padding:0;font:500 40px/52px var(--head);color:var(--ink);text-align:center;outline:none;user-select:text;-webkit-user-select:text;caret-color:var(--ink)}
@@ -237,6 +237,11 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #hint1,label.sub{color:var(--ink72)}
 .lead{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%}.line .tag{color:var(--ink2)}
 #app{overflow:clip} /* the hidden sheet below must never scroll the screen */
+/* the closed day: done habits gather into one figure, the number stands in its middle */
+.figure{position:relative;margin:0 -24px}.figure i{position:absolute}
+.count{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--mono);line-height:1;letter-spacing:-.04em;color:var(--ink)}.count small{font:400 max(14px,.2em)/1.3 var(--text);letter-spacing:0;color:var(--ink2)}
+.closed h1{font-size:24px;line-height:31px;color:var(--ink2)}.closed .sub{font-size:14px}.closed h2{line-height:1.22}.nth{margin:8px 0 16px}.closed .chip{color:var(--ink3)}
+#ct:focus{outline:none}
 
 </style>
 </head>
@@ -306,13 +311,16 @@ const Logic=(()=>{
   const streak=(h,t)=>runs(h,t).at(-1);
   const best=(h,t)=>Math.max(...runs(h,t));
   const total=h=>Object.keys(h.done).length;
+  // Days in a row that get their own figure; later ones come every week, on day 100 and after a year
+  const MARKS=[1,3,5,7,10,12,14,15,21,28,30,35,36,40,42,44,48,49,50];
   // Which congratulation fits a mark just made today. Only the most important one is shown.
   const cheer=(h,t)=>{
     const p=planAt(h,t);
     if(p.kind==='week'){if(weekMarks(h,monday(t),t)===p.n)return{type:'goal',n:p.n}}
     else{const r=runs(h,t),now=r.at(-1),prev=Math.max(0,...r.slice(0,-1));
-      if(prev>=3&&now===prev+1)return{type:'record',n:now,prev};
-      if(now>0&&now%7===0)return{type:'week',n:now,left:Math.max(0,prev-now)}}
+      const rec=prev>=3&&now===prev+1;
+      if(total(h)>1&&(MARKS.includes(now)||now===100||now===365||now>50&&now%7===0))return{type:'mark',n:now,left:Math.max(0,prev-now),...(rec?{prev}:{})};
+      if(rec)return{type:'record',n:now,prev}}
     if(total(h)===1)return{type:'first'};
     return{type:'plain'};
   };
@@ -334,7 +342,7 @@ const Logic=(()=>{
       return{app:'teplo',v:1,habits,copy:int(o.copy)?o.copy:null,user:o.user&&typeof o.user.name==='string'?{name:o.user.name.trim().slice(0,24),call:typeof o.user.call==='string'&&o.user.call.trim()?o.user.call.trim().slice(0,24):null}:null};
     }catch(e){return null}
   };
-  return{toDay,parts,today,wd,monday,planAt,isOff,archived,weekMarks,due,day,pct,isWeekly,runs,streak,best,total,cheer,setPlan,parse,COLORS};
+  return{toDay,parts,today,wd,monday,planAt,isOff,archived,weekMarks,due,day,pct,isWeekly,runs,streak,best,total,cheer,MARKS,setPlan,parse,COLORS};
 })();
 
 // Ukrainian vocative for first names: Таня -> Таню, Богдан -> Богдане. Unknown shapes stay as they are.
@@ -503,7 +511,10 @@ const nextThought=seen=>{const last=seen.at(-1),list=SENECA.some(q=>thoughtKey(q
 'use strict';
 const L=Logic,$=s=>document.querySelector(s),app=$('#app'),view=$('#view'),tabs=$('#tabs'),cheerEl=$('#cheer'),toastEl=$('#toast'),sheetEl=$('#sheet'),shade=$('#shade');
 const params=new URLSearchParams(location.search),DEMO=params.has('demo');
-const calm=matchMedia('(prefers-reduced-motion:reduce)');
+// Motion follows the phone's own setting until the person chooses in «Налаштування»
+const lessMotion=matchMedia('(prefers-reduced-motion:reduce)');let motion=null;try{motion=localStorage.getItem('teplo.motion')}catch(e){}
+const calm={get matches(){return motion?motion==='off':lessMotion.matches}},setCalm=()=>document.documentElement.classList.toggle('calm',calm.matches);
+setCalm();lessMotion.addEventListener?.('change',setCalm);
 const wait=ms=>new Promise(r=>setTimeout(r,calm.matches?Math.min(ms,30):ms));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -547,10 +558,11 @@ const Field=(()=>{
   let seed=0;
   function sync(spots,from){
     const keep=new Set();let i=0;
+    for(const c of C.values())if(c.mv){[c.x,c.y]=moved(c);c.mv=''} // carry on from where the figure has turned to
     for(const s of spots){keep.add(s.id);let c=C.get(s.id);
       if(!c){const el=document.createElement('i');el.className='cloud';box.append(el);const o=from||{x:s.x+(seed%2?30:-30),y:s.y+50};
         c={el,x:o.x,y:o.y,d:s.d*.2,o:0,vx:0,vy:0,vd:0,ph:(seed++*2.399)%6.283,hold:0};C.set(s.id,c);c.wait=(from?i*45:i*70)/1000;i++}
-      c.tx=s.x;c.ty=s.y;c.bx=s.bx??s.x;c.by=s.by??s.y;c.td=s.d;c.to=s.o;c.k=s.k;c.press=1;c.gone=false;
+      c.tx=s.x;c.ty=s.y;c.bx=s.bx??s.x;c.by=s.by??s.y;c.td=s.d;c.to=s.o;c.k=s.k;c.t=0;c.mv=s.mv;c.mx=s.mx;c.my=s.my;c.t0=0;c.press=1;c.gone=false;
       if(c.color!==s.c){c.color=s.c;c.el.style.backgroundColor=`rgb(${RGB[s.c]})`}
       c.el.classList.toggle('big',s.d>120)}
     for(const[id,c]of C)if(!keep.has(id)){c.gone=true;c.to=0;c.td=c.d*.55;c.ty=c.y-30}
@@ -559,8 +571,14 @@ const Field=(()=>{
     if(!raf&&!document.hidden){last=performance.now();raf=requestAnimationFrame(tick)}
   }
   let follow=[];
+  // the slow life of a whole figure: every cloud moves around the common centre
+  const moved=c=>{let x=c.x-c.mx,y=c.y-c.my;const t=c.t??0,e=Math.min(1,t/3);
+    if(c.mv==='spin'){const a=.055*t*e,q=Math.cos(a),w=Math.sin(a);[x,y]=[x*q-y*w,x*w+y*q]}
+    if(c.mv==='beat'){const b=1+.045*e*Math.sin(t*1.1);x*=b;y*=b}
+    if(c.mv==='flap'){const b=1-.13*e*(.5-.5*Math.cos(t*1.25));x*=b;y+=Math.abs(x)*(1-b)*.5}
+    return[c.mx+x,c.my+y]};
   const settle=()=>{for(const c of C.values()){c.x=c.tx;c.y=c.ty;c.d=c.td;c.o=c.to;c.wait=0}};
-  function draw(t){t*=.52; // the whole sky moves slowly
+  function draw(now){const t=now*.52; // the whole sky moves slowly
     for(const[id,c]of C){
       const big=Math.min(1,Math.max(0,(c.d-60)/160)),still=calm.matches?0:1;
       // one common current plus each cloud's own small wander
@@ -568,7 +586,8 @@ const Field=(()=>{
       const up=Math.min(1,Math.max(0,(c.y-c.d*.5-60)/140)); // near the top they do not climb onto the header
       const ox=a*(.7*Math.sin(t*.5+c.y*.006)+.95*Math.sin(t*.61+c.ph)),oy=a*(.3+.7*up)*(.5*Math.cos(t*.43+c.x*.007)+.75*Math.sin(t*.53+c.ph*1.7))+(1-up)*a*.35;
       let px=0,py=0;if(fk>.01&&c.d>120){const dx=c.x-fx,dy=c.y-fy,r=Math.hypot(dx,dy)||1,f=fk*22*Math.exp(-((r/170)**2))*Math.min(1,r/30);px=dx/r*f;py=dy/r*f}
-      c.X=c.x+ox+px;c.Y=c.y+oy+py;
+      let mx=c.x,my=c.y;if(c.mv&&still){c.t0||=now;c.t=(now-c.t0)*1;[mx,my]=moved(c)}
+      c.X=mx+ox+px;c.Y=my+oy+py;
       const b=.055*big*still,sx=1+b*Math.sin(t*.8+c.ph),sy=1+b*Math.sin(t*.8+c.ph+2.1),k=Math.max(.001,c.d/300);
       c.el.style.transform=`translate3d(${c.X.toFixed(2)}px,${c.Y.toFixed(2)}px,0) rotate(${(big*6*still*Math.sin(t*.23+c.ph)).toFixed(2)}deg) scale(${(k*sx).toFixed(4)},${(k*sy).toFixed(4)})`;
       c.el.style.opacity=Math.max(0,Math.min(1,c.o)).toFixed(3)}
@@ -597,13 +616,45 @@ const Field=(()=>{
     // the page is about to change: carry on from what the eye sees now
     rebase(){for(const c of C.values()){c.y-=scroll;c.ty-=scroll}scroll=0;box.style.transform='translate3d(0,0,0)'}};
 })();
-const gather=()=>[...view.querySelectorAll('[data-spot]')].map(el=>{let x=el.offsetWidth/2,y=el.offsetHeight/2,e=el;while(e&&e!==view){x+=e.offsetLeft;y+=e.offsetTop;e=e.offsetParent}return{id:el.dataset.spot,c:el.dataset.c,d:+el.dataset.d||el.offsetWidth,o:+(el.dataset.o??1),k:+(el.dataset.k??1),x,y,bx:x,by:y}});
+const gather=()=>[...view.querySelectorAll('[data-spot]')].map(el=>{let x=el.offsetWidth/2,y=el.offsetHeight/2,e=el;while(e&&e!==view){x+=e.offsetLeft;y+=e.offsetTop;e=e.offsetParent}return{id:el.dataset.spot,c:el.dataset.c,d:+el.dataset.d||el.offsetWidth,o:+(el.dataset.o??1),k:+(el.dataset.k??1),x,y,bx:x,by:y,...(el.dataset.mv?{mv:el.dataset.mv,mx:x-el.dataset.dx,my:y-el.dataset.dy}:{})}});
+
+/* ---------- figures made of clouds ----------
+   Points are [x, y, size] around the centre, for a screen 393 px wide.
+   mv: how the figure lives, ty: where its number stands, fs: size of the number. */
+const Figures=(()=>{
+  const TAU=2*Math.PI,on=(r,a,d)=>[r*Math.cos(a),r*Math.sin(a),d];
+  const petals=n=>{if(n===1)return{p:[[0,0,345]],mv:'beat'};if(n===2)return{p:[[62,-62,262],[-62,62,262]],mv:'beat'};
+    const R=n<4?100:n<6?112:122,d=Math.min(n<4?205:190,Math.max(66,2*R*Math.sin(Math.PI/n)*(n<4?1.18:1.52)));
+    return{p:Array.from({length:n},(_,i)=>on(R,i*TAU/n-TAU/4,d)),mv:'spin'}};
+  const even=(fn,n)=>{const q=Array.from({length:721},(_,i)=>fn(i/720*TAU)),l=[0];for(let i=1;i<721;i++)l.push(l[i-1]+Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]));
+    return Array.from({length:n},(_,k)=>q[l.findIndex(v=>v>=l[720]*k/n)])};
+  const both=a=>a.flatMap(([x,y,d])=>[[x,y,d],[-x,y,d]]);
+  const line=c=>t=>{const v=t/TAU*c.length%c.length,i=Math.floor(v),a=c[i],b=c[(i+1)%c.length];return[a[0]+(b[0]-a[0])*(v-i),a[1]+(b[1]-a[1])*(v-i)]};
+  return{petals,
+    trefoil:()=>({p:Array.from({length:3},(_,i)=>on(90,i*TAU/3-TAU/4,266)),mv:'spin'}),
+    star:()=>({p:even(line(Array.from({length:10},(_,i)=>on(i%2?84:158,i*TAU/10-TAU/4,0))),20).map(([x,y])=>[x,y+8,78]),mv:'beat',k:.1,ty:8}),
+    snowflake:()=>({p:Array.from({length:6},(_,i)=>i*TAU/6-TAU/4).flatMap(a=>[on(84,a,62),on(114,a,60),on(144,a,56),on(170,a,40),on(150,a-.23,40),on(150,a+.23,40)]),mv:'beat',k:.12}),
+    mountain:()=>{const c=[[-158,104],[-28,-126],[58,22],[96,-34],[166,104]],l=[0];for(let i=1;i<c.length;i++)l.push(l[i-1]+Math.hypot(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]));
+      return{p:[...Array.from({length:18},(_,k)=>{const v=l.at(-1)*k/17,i=Math.max(1,l.findIndex(q=>q>=v-1e-6)),t=(v-l[i-1])/(l[i]-l[i-1]);return[0,1].map(j=>c[i-1][j]+(c[i][j]-c[i-1][j])*t).concat(66)}),[112,-122,72]],mv:'beat',tx:-26,ty:62,k:.1}},
+    drop:()=>({p:even(t=>[138*Math.sin(t)*Math.sin(t/2)**1.5,-138*Math.cos(t)-6],20).map(q=>[...q,88]),mv:'beat',ty:36,k:.12}),
+    tree:()=>({p:[...Array.from({length:9},(_,i)=>on(92,i*TAU/9-TAU/4,116)).map(([x,y,d])=>[x,y-34,d]),[0,102,50],[0,130,50],[0,158,56]],mv:'beat',ty:-34,k:.15}),
+    fish:()=>({p:[...even(t=>[118*Math.cos(t)-32,84*Math.sin(t)],18).map(q=>[...q,76]),...[[112,34,72],[138,62,66],[156,88,48]].flatMap(([x,y,d])=>[[x,y,d],[x,-y,d]]),[-150,-94,24],[-128,-126,16]],mv:'beat',tx:-32,k:.12}),
+    arch:()=>({p:[[152,13,64],[98,9,54]].flatMap(([r,n,d])=>Array.from({length:n},(_,i)=>{const[x,y]=on(r,TAU/2+i/(n-1)*TAU/2);return[x,y+58,d]})),mv:'beat',ty:44,k:.1}),
+    butterfly:()=>({p:both([[98,-70,186],[142,-104,124],[140,-34,116],[84,58,150],[112,94,104],[16,-112,24],[32,-140,17]]),mv:'flap'}),
+    heart:()=>({p:even(t=>[8.6*16*Math.sin(t)**3,-8.6*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))-14],20).map(q=>[...q,94]),mv:'beat',ty:-16,k:.12}),
+    clover:()=>({p:[...both([[70,-84,176],[74,54,176]]),[8,126,46],[20,150,36],[38,170,28]],mv:'beat',ty:-14}),
+    moon:()=>({p:[...Array.from({length:13},(_,i)=>{const k=i/12,b=Math.sin(Math.PI*k);return on(126-16*b,TAU*(.16+k*.68),30+112*b**1.2)}),[118,-62,26],[150,-14,16],[108,44,18]],mv:'',tx:22}),
+    sun:()=>({p:[...Array.from({length:12},(_,i)=>on(92,i*TAU/12,84)),...Array.from({length:12},(_,i)=>on(158,(i+.5)*TAU/12,i%2?28:40))],mv:'spin'}),
+    infinity:()=>({p:even(t=>{const q=1+Math.sin(t)**2;return[148*Math.cos(t)/q,225*Math.sin(t)*Math.cos(t)/q-52]},24).map(q=>[...q,82]),mv:'beat',ty:92,k:.1}),
+    spiral:()=>({p:Array.from({length:17},(_,i)=>{const k=i/16;return on(74+80*k,TAU*(1.45*k**.8-.1),16+88*k**1.3)}),mv:'spin'}),
+    rainbow:()=>({p:[...Array.from({length:16},(_,i)=>on(126,i*TAU/16-TAU/4,92)),...Array.from({length:8},(_,i)=>on(182,(i+.5)*TAU/8-TAU/4,i%2?20:30))],c:i=>['orange','yellow','lime','green','blue','indigo','lilac','pink'][i<16?i>>1:i-16],mv:'spin',k:.15})}
+})();
 
 /* ---------- small parts ---------- */
 const IC={plus:[3,3,'M7 0V14M0 7H14'],minus:[3,10,'M0 0H14'],check:[4,5.5,'M0 5L4 9L12 0'],close:[5,5,'M0 0L10 10M10 0L0 10'],back:[6.5,4,'M6 0L0 6L6 12'],next:[8,5,'M0 0L5 5L0 10'],
 gear:[3,4,'M9 4a2 2 0 1 0 0-4a2 2 0 0 0 0 4ZM5 12a2 2 0 1 0 0-4a2 2 0 0 0 0 4ZM0 2H7M11 2H14M0 10H3M7 10H14'],day:[2.8,2.8,'M7.2 14.4A7.2 7.2 0 1 0 7.2 0A7.2 7.2 0 0 0 7.2 14.4ZM4 7.4L6.3 9.7L10.5 5.1'],bars:[4,3,'M0 14V9M6 14V0M12 14V5'],
 skip:[5,4.5,'M7 5.5L0 0V11ZM10 0V11'],cal:[3.5,2.8,'M10 1.7H3a3 3 0 0 0-3 3V10.7a3 3 0 0 0 3 3H10a3 3 0 0 0 3-3V4.7a3 3 0 0 0-3-3ZM0 5.7H13M3.5 0V3M9.5 0V3'],edit:[4,4.3,'M0 11.7L.8 8.2L9 0L11.7 2.7L3.5 10.9Z'],
-box:[3.5,4,'M0 0H13V3.5H11.5V12H1.5V3.5H0ZM11.5 3.5H1.5M5 7H8'],save:[3.5,3.5,'M0 2A2 2 0 0 1 2 0H9.5L13 3.5V11A2 2 0 0 1 11 13H2A2 2 0 0 1 0 11ZM3.5 0V3.8H8.5V0M3 13V8H10V13'],up:[4,3.5,'M6 9.5V0M2.5 3.5L6 0L9.5 3.5M0 9.5V13H12V9.5'],down:[4,3.5,'M6 0V9.5M2.5 6L6 9.5L9.5 6M0 9.5V13H12V9.5'],share:[4.5,2.5,'M5.5 10V0M2 3.5L5.5 0L9 3.5M1.5 6.5H0V15H11V6.5H9.5'],me:[3,2.7,'M7 6.4A3.2 3.2 0 1 0 7 0A3.2 3.2 0 0 0 7 6.4ZM.5 14.2C.9 11 3.5 9.4 7 9.4S13.1 11 13.5 14.2'],home:[3.5,3.5,'M9.5 0H3.5A3.5 3.5 0 0 0 0 3.5V9.5A3.5 3.5 0 0 0 3.5 13H9.5A3.5 3.5 0 0 0 13 9.5V3.5A3.5 3.5 0 0 0 9.5 0ZM6.5 3.5V9.5M3.5 6.5H9.5']};
+box:[3.5,4,'M0 0H13V3.5H11.5V12H1.5V3.5H0ZM11.5 3.5H1.5M5 7H8'],wave:[3.5,3.6,'M0 3C2.2 0 4.3 0 6.5 3S10.8 6 13 3M0 9.8C2.2 6.8 4.3 6.8 6.5 9.8S10.8 12.8 13 9.8'],save:[3.5,3.5,'M0 2A2 2 0 0 1 2 0H9.5L13 3.5V11A2 2 0 0 1 11 13H2A2 2 0 0 1 0 11ZM3.5 0V3.8H8.5V0M3 13V8H10V13'],up:[4,3.5,'M6 9.5V0M2.5 3.5L6 0L9.5 3.5M0 9.5V13H12V9.5'],down:[4,3.5,'M6 0V9.5M2.5 6L6 9.5L9.5 6M0 9.5V13H12V9.5'],share:[4.5,2.5,'M5.5 10V0M2 3.5L5.5 0L9 3.5M1.5 6.5H0V15H11V6.5H9.5'],me:[3,2.7,'M7 6.4A3.2 3.2 0 1 0 7 0A3.2 3.2 0 0 0 7 6.4ZM.5 14.2C.9 11 3.5 9.4 7 9.4S13.1 11 13.5 14.2'],home:[3.5,3.5,'M9.5 0H3.5A3.5 3.5 0 0 0 0 3.5V9.5A3.5 3.5 0 0 0 3.5 13H9.5A3.5 3.5 0 0 0 13 9.5V3.5A3.5 3.5 0 0 0 9.5 0ZM6.5 3.5V9.5M3.5 6.5H9.5']};
 const ic=n=>`<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path transform="translate(${IC[n][0]} ${IC[n][1]})" d="${IC[n][2]}"/></svg>`;
 const round=(icon,act,label,cls='',extra='')=>`<button class="round glass ${cls}" data-act="${act}" aria-label="${label}" ${extra}>${ic(icon)}</button>`;
 const mix=(rgb,k)=>rgb.split(',').map(v=>Math.round(+v+(255-v)*k)).join(',');
@@ -679,11 +730,12 @@ V.today=()=>{
   const head=`<div class="row between"><div><h1 tabindex="-1">${title}</h1><p class="sub">${sub}</p></div>${opened?`<button data-act="open" aria-label="Згорнути звички">${small}</button>`:small}</div>`;
   if(r.full&&!past&&!S.open){
     const m=L.parts(t),first=t-m.d+1;let n=0;for(let x=first;x<=t;x++)if(L.day(H(),x).full)n++;
-    const done=list.filter(h=>h.done[d]),R=Math.min(312,W-80,app.clientHeight*.4);
-    return`<div class="page">${head}<div style="position:relative;width:${R}px;height:${R}px;margin:${Math.max(16,app.clientHeight*.07)}px auto 0" data-act="open">
-      ${done.map((h,i)=>{const a=-Math.PI/2+i*2*Math.PI/done.length,k=done.length>1?R*.19:0;return`<i data-spot="${h.id}" data-c="${h.color}" data-d="${R*(done.length>1?.62:.8)}" data-o=".8" data-k=".4" style="position:absolute;left:${R/2+k*Math.cos(a)}px;top:${R/2+k*Math.sin(a)}px"></i>`}).join('')}
-      ${ring(1,R,{key:'closed'+t,t:R*.044,b:0,inner:`<span class="big">${r.done} з ${r.due}</span>`})}</div>
-      <h2 style="margin-top:36px">Усе зроблено${me()?`, ${esc(me())}!`:''}</h2><p class="body" style="margin-top:4px">${n}-й повний день у ${MIN[m.m]}</p><button class="link" data-act="open">Показати звички</button></div>`}
+    const done=list.filter(h=>h.done[d]),Ht=app.clientHeight,R=Math.min(W-16,Ht*(Ht<640?.44:.47)),u=R/376,fg=Figures.petals(done.length); // every done habit is a petal
+    return`<div class="page closed"><div><h1 tabindex="-1">${title}</h1><p class="sub">${sub}</p></div>
+      <div class="figure" data-act="open" style="height:${R}px;margin-top:${Ht<640?-14:Math.max(0,Ht*.015)}px">${done.map((h,i)=>{const[x,y,z]=fg.p[i];return`<i data-spot="${h.id}" data-c="${h.color}" data-d="${z*u}" data-k=".3" data-mv="${fg.mv}" data-dx="${x*u}" data-dy="${y*u}" style="left:calc(50% + ${x*u}px);top:calc(50% + ${y*u}px)"></i>`}).join('')}
+        <div class="count" style="font-size:${84*u}px">${r.done}<small>з ${r.due}</small></div></div>
+      <h2 style="font-size:${me()?`min(30px,${(W-48)/(me().length+1)/.6}px)`:'30px'}">Усе зроблено${me()?`,<br>${esc(me())}!`:'!'}</h2><p class="sub center nth">${n}-й повний день у ${MIN[m.m]}</p>
+      <p class="center"><button class="chip glass" data-act="open">Показати звички</button></p></div>`}
   if(!list.length){const next=nextDue(d);
     return`<div class="page">${head}<div class="week">${strip}</div><div style="padding-top:${app.clientHeight*.17}px;position:relative"><i data-spot="rest" data-c="lilac" data-d="${W*1.15}" data-o=".5" style="position:absolute;left:50%;top:75%"></i>
     <h2>${past?'Був відпочинок':'Сьогодні відпочинок'}</h2><p class="body" style="margin-top:8px">За планом нічого немає.${next&&!past?`<br>Наступна звичка ${next}.`:''}</p></div>${past?back2today():''}</div>`}
@@ -763,7 +815,7 @@ V.habit=()=>{const h=byId(S.id),t=T(),m=L.parts(t),a=L.toDay(m.y,m.m,1),z=L.toDa
 
 V.settings=()=>{const n=H().filter(L.archived).length;const row=(i,a,t,c='')=>`<button class="line glass" data-act="${a}">${ic(i)}<span class="grow">${t}</span>${c}${ic('next')}</button>`;
   return`<div class="page free quiet">${round('back','back','Назад')}<i data-spot="deco" data-c="lilac" data-d="270" style="position:absolute;right:75px;top:95px"></i><h1 tabindex="-1" style="margin:14px 0 22px">Налаштування</h1>
-  <div style="display:grid;gap:8px">${row('me','who','Ім’я',DB.user?.name?`<span class="tag glass" style="max-width:150px;overflow:hidden">${esc(DB.user.name)}</span>`:'')}${row('box','arch','Архів звичок',n?`<span class="tag glass">${n}</span>`:'')}${row('save','copy','Зберегти копію')}${row('down','load','Завантажити з копії')}</div>
+  <div style="display:grid;gap:8px">${row('me','who','Ім’я',DB.user?.name?`<span class="tag glass" style="max-width:150px;overflow:hidden">${esc(DB.user.name)}</span>`:'')}${row('wave','motion','Анімації',`<span class="tag glass">${calm.matches?'вимкнено':'увімкнено'}</span>`)}${row('box','arch','Архів звичок',n?`<span class="tag glass">${n}</span>`:'')}${row('save','copy','Зберегти копію')}${row('down','load','Завантажити з копії')}</div>
   <p class="sub" style="margin:16px 20px">${DB.copy==null?'Копії поки немає':`Остання копія: ${DB.copy===T()?'сьогодні':dm(DB.copy)}`}</p>
   <p class="sub center" style="margin-top:auto;padding:0 0 64px">Усі звички й позначки зберігаються лише на цьому телефоні. Зберігай копію, щоб не втратити їх, коли зміниш телефон.</p></div>`};
 V.arch=()=>{const list=H().filter(L.archived);
@@ -839,19 +891,32 @@ async function stage(spots,html,auto,o,lock){
   cheerEl.classList.remove('on');cheerEl.innerHTML='';app.classList.remove('cheering');view.inert=false;shown='';
 }
 async function cheer(h,c){
-  const W=app.clientWidth,Ht=app.clientHeight,u=W/393,cx=W/2,cy=Ht*.38,o=Field.where(h.id)||{x:cx,y:cy};
+  const W=app.clientWidth,Ht=app.clientHeight,u=Math.min(W/393,Ht/740),cx=W/2,cy=Ht*.38,o=Field.where(h.id)||{x:cx,y:cy};
   const spot=(i,x,y,d,op=1)=>({id:i?`${h.id}~${i}`:h.id,c:h.color,x,y,d,o:op});let spots=[],html='',auto=0;
   const btn=`<div class="abs" style="bottom:calc(var(--bot) + 16px)"><button class="btn" data-act="cheer">Далі</button></div>`;
-  const words=(t,p)=>`<div class="abs" style="top:${Ht*.64}px"><h2 style="font-size:36px;line-height:44px" id="ct" tabindex="-1">${t}</h2><p class="body" style="margin-top:8px">${p}</p></div>`;
+  const words=(t,p)=>`<div class="abs" style="top:${Ht*.64}px"><h2 style="font-size:min(36px,8.6vw);line-height:1.22" id="ct" tabindex="-1">${t}</h2><p class="body" style="margin-top:8px">${p}</p></div>`;
   const name=`<div class="abs name" style="top:${Ht*.105}px">${esc(h.name)}</div>`;
-  if(c.type==='plain'){auto=2700;const r=L.day(H(),T());spots=[spot(0,cx,cy,590*u)];[[60,118,56],[338,150,44],[38,560,40],[352,540,62]].forEach(([x,y,d],i)=>spots.push(spot(i+1,x*u,y/852*Ht,d*u,.8)));
+  // a figure in the habit's colour with the number in its clear middle
+  const figure=(f,n,cls='giant')=>{f.p.forEach(([x,y,d],i)=>{const q=spot(i,cx+x*u,cy+y*u,d*u);q.k=f.k??.3;if(f.c)q.c=f.c(i);if(f.mv)Object.assign(q,{mv:f.mv,mx:cx,my:cy});spots.push(q)});
+    return`${name}<div class="abs ${cls}" style="${cls==='big'?'':`font-size:${Math.min(96,96*u)}px;`}top:${cy+(f.ty??0)*u-(cls==='big'?25:60)}px;translate:${(f.tx??0)*u}px 0">${n}</div>`};
+  if(c.type==='plain'){auto=2700;const r=L.day(H(),T());spots=[spot(0,cx,cy,470*u)];
+    // small ones around it: drops, an orbit, a rising trail or a falling one; another every day
+    const small=[[[60,118,56],[338,150,44],[38,560,40],[352,540,62]],
+      Array.from({length:10},(_,i)=>{const a=i*.6283;return[196+174*Math.cos(a),324+226*Math.sin(a),18+i*3.4]}),
+      Array.from({length:7},(_,i)=>[44+i*50,592-Math.sin(i/6*2.6)*50-i*4,20+i*6]),
+      [[52,150,26],[92,110,36],[142,82,46],[200,72,54],[258,84,46],[306,112,36],[342,154,26]]][(T()+hash(h.id))%4];
+    small.forEach(([x,y,d],i)=>spots.push({...spot(i+1,x*W/393,y/852*Ht,d*u,.85),k:.6}));
     html=`<div class="abs name" style="top:${cy-62}px">${esc(h.name)}</div><div class="abs huge" id="ct" tabindex="-1" style="top:${cy-38}px">Готово!</div><div class="abs" style="top:${Ht*.745}px;display:grid;justify-items:center;gap:10px">${ring(r.done/r.due,88,{key:'cheer',inner:`<span class="mid">${r.done}/${r.due}</span>`})}<p class="body">${LEFT(r.due-r.done)}</p></div>`;seen.cheer=0}
   if(c.type==='first'){spots=[spot(0,cx,cy,460*u)];html=`<div class="abs name" style="top:${cy-10}px">${esc(h.name)}</div>${words('Перший крок!','Це твоя перша позначка.<br>Тепер головне повернутися.')}${btn}`}
-  if(c.type==='week'){for(let i=0;i<7;i++){const a=-Math.PI/2+i*2*Math.PI/7;spots.push(spot(i,cx+122*u*Math.cos(a),cy+122*u*Math.sin(a),186*u))}
-    const w=c.n/7;html=`${name}<div class="abs giant" style="top:${cy-60}px">${c.n}</div>${words(w===1?'Тиждень поспіль':`${['','','Дві','Три','Чотири'][w]||w} ${pl(w,'тиждень','тижні','тижнів')} поспіль`,`${c.n===7?'Сім днів':days(c.n)} без пропусків.${c.left?`<br>До рекорду залишилося ${c.left}.`:''}`)}${btn}`}
-  if(c.type==='goal'){const n=c.n;for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n,R=n===1?0:n<4?90:112;spots.push(spot(i,cx+R*u*Math.cos(a),cy+R*u*Math.sin(a),(n===1?420:n<4?275:200)*u))}
-    html=`${name}<div class="abs big" style="top:${cy-25}px">${n} з ${n}</div>${words('Тиждень виконано','До понеділка можна відпочивати,<br>потім почнеться новий відлік.')}${btn}`}
-  if(c.type==='record'){spots=[spot(0,cx,cy,262*u)];html=`${name}<div class="abs" style="top:${cy-150*u}px;display:grid;justify-items:center">${ring(1,300*u,{key:'rec'+Date.now(),t:12,b:0,c:h.color,inner:`<span class="giant">${c.n}</span>`}).replace(/--g:[^"]*/,`--g:rgb(${RGB[h.color]})`)}</div>${words('Новий рекорд',`${days(c.n)} поспіль.<br>Попередній рекорд: ${c.prev}.`)}${btn}`}
+  if(c.type==='mark'){const w=c.n/7,[f,t,p]={1:['one','Новий початок','Перший день нового відліку.'],3:['trefoil','Три дні поспіль','Починає виходити.'],5:['five','П’ять днів поспіль','Без жодного пропуску.'],7:['seven','Тиждень поспіль','Сім днів без пропусків.'],
+      10:['star','Десять днів поспіль','Перший десяток є.'],12:['snowflake','Дванадцять днів','Крок за кроком.'],14:['butterfly','Два тижні','Чотирнадцять днів без пропусків.'],15:['mountain','П’ятнадцять днів','Пів дороги до місяця.'],21:['heart','Три тижні','Двадцять один день без пропусків.'],28:['clover','Чотири тижні','Двадцять вісім днів без пропусків.'],
+      30:['moon','Місяць поспіль','Тридцять днів без пропусків.'],36:['drop','Тридцять шість днів','Крапля за краплею.'],40:['tree','Сорок днів поспіль','Звичка пустила коріння.'],44:['fish','Сорок чотири дні','Пливеш легко.'],48:['arch','Сорок вісім днів','Ще трохи, і п’ятдесят.'],
+      50:['sun','П’ятдесят днів','Уже світить саме.'],100:['infinity','Сто днів поспіль','Це вже частина тебе.'],365:['rainbow','Рік поспіль','Цілий рік без пропусків.']}[c.n]||['weeks',`${w} ${pl(w,'тиждень','тижні','тижнів')}`,`${days(c.n)} без пропусків.`]; // every other week a flower, a petal for each
+    const few={one:1,five:5,seven:7,weeks:Math.min(w,14)}[f];
+    html=`${figure(few?Figures.petals(few):Figures[f](),c.n)}${words(t,p+(c.prev?`<br>Це новий рекорд, попередній: ${c.prev}.`:c.left?`<br>До рекорду залишилося ${c.left}.`:''))}${btn}`}
+  if(c.type==='goal')html=`${figure(c.n===3?Figures.trefoil():Figures.petals(c.n),`${c.n} з ${c.n}`,'big')}${words('Тиждень виконано','До понеділка можна відпочивати,<br>потім почнеться новий відлік.')}${btn}`;
+  if(c.type==='record'&&c.n%2===0){spots=[spot(0,cx,cy,262*u)];html=`${name}<div class="abs" style="top:${cy-150*u}px;display:grid;justify-items:center">${ring(1,300*u,{key:'rec'+Date.now(),t:12*u,b:0,c:h.color,inner:`<span class="giant" style="font-size:${Math.min(96,96*u)}px">${c.n}</span>`}).replace(/--g:[^"]*/,`--g:rgb(${RGB[h.color]})`)}</div>${words('Новий рекорд',`${days(c.n)} поспіль.<br>Попередній рекорд: ${c.prev}.`)}${btn}`}
+  else if(c.type==='record')html=`${figure(Figures.spiral(),c.n)}${words('Новий рекорд',`${days(c.n)} поспіль.<br>Попередній рекорд: ${c.prev}.`)}${btn}`;
   await stage(spots,html,auto,o);
 }
 
@@ -935,6 +1000,7 @@ const A={
   archive:v=>{const t=T();if(change(()=>{byId(v).off.push({from:t,to:null})})){root('today');toast('Прибрано в архів','Повернути',()=>A.unarch(v))}},
   unarch:v=>{if(change(()=>{const h=byId(v),o=h.off.find(x=>x.to==null);if(o){o.to=T();if(o.to<=o.from)h.off.splice(h.off.indexOf(o),1)}})){render();if(S.view==='arch')toast('Звичка повернулася')}},
   kill:v=>{const h=byId(v);sheet({title:`Видалити «${esc(h.name)}»?`,text:'Усі її позначки зникнуть і зі статистики. Повернути їх не вдасться.',main:['Видалити назавжди',()=>{closeSheet();if(change(()=>{DB.habits=H().filter(x=>x.id!==v);if(S.filter===v)S.filter=null}))render()}],second:['Залишити в архіві',closeSheet]})},
+  motion(){motion=calm.matches?'on':'off';try{localStorage.setItem('teplo.motion',motion)}catch(e){}setCalm();render()},
   back,settings:()=>go('settings'),arch:()=>go('arch'),
   color:v=>{S.form.color=v;render()},kind:v=>{const K=['daily','days','week'],a=K.indexOf(S.form.kind),was=$('#plan').cloneNode(true);if(a==v)return;S.form.kind=K[v];render();swapPlan(was,v>a?1:-1)},
   wd:v=>{const f=S.form,i=+v;f.days=f.days.includes(i)?f.days.filter(x=>x!==i):[...f.days,i];view.querySelector(`[data-act=wd][data-v="${i}"]`).setAttribute('aria-pressed',f.days.includes(i));patch()},
@@ -975,6 +1041,9 @@ if(!DEMO&&ios()&&!standalone()&&!webOk&&!H().length)S.view='install';
 tabs.style.setProperty('--i',0);
 if(S.view!=='install'&&DB.user==null&&!broken)askName();else if(broken||!maybeHello())render();
 if(broken)sheet({title:'Дані не читаються',text:'Записи на телефоні пошкоджені. Вони збережені окремо, а зараз можна завантажити копію.',main:['Завантажити з копії',()=>{closeSheet();picker.click()}],second:['Почати заново',closeSheet]});
+// ?demo&forms: all figures one after another, to look at them without waiting for a year
+if(DEMO&&params.has('forms'))(async()=>{const list=[...L.MARKS,56,100,365].map(n=>['mark',n]).concat([['record',18],['record',19],['goal',3],['plain',1]]);list[0]=['first',1];
+  busy=true;for(let i=+params.get('forms')||0;i<list.length;i++){const[type,n,left=0]=list[i];await cheer({...H()[i%5],name:H()[i%5].name},{type,n,left,...(type==='record'?{prev:n-1}:{})})}busy=false;root('today')})();
 let today0=T();const newDay=()=>{if(T()!==today0){today0=T();if(!busy&&!editing())root('today')}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){newDay();maybeHello()}});setInterval(newDay,30000);
 addEventListener('storage',e=>{if(e.key===KEY&&!DEMO&&!busy&&!editing()){DB={app:'teplo',v:1,habits:[],copy:null,user:null};load();shown='';render()}});
