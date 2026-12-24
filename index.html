@@ -242,6 +242,11 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .count{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--mono);line-height:1;letter-spacing:-.04em;color:var(--ink)}.count small{font:400 max(14px,.2em)/1.3 var(--text);letter-spacing:0;color:var(--ink2)}
 .closed h1{font-size:24px;line-height:31px;color:var(--ink2)}.closed .sub{font-size:14px}.closed h2{line-height:1.22}.nth{margin:8px 0 16px}.closed .chip{color:var(--ink3)}
 #ct:focus{outline:none}
+/* on and off */
+.switch{flex:none;width:44px;height:26px;border-radius:99px;padding:3px;background:rgba(28,27,42,.16);transition:background-color .5s var(--flow)}.switch i{display:block;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(28,27,42,.22);transition:transform .5s var(--soft)}
+[aria-checked=true] .switch{background:var(--ink)}[aria-checked=true] .switch i{transform:translateX(18px)}
+/* clouds melt under the status bar instead of being cut by it */
+#field::after{content:'';position:absolute;inset:0 0 auto;height:84px;background:linear-gradient(var(--mist),rgba(232,235,243,.74) 22%,rgba(232,235,243,.4) 48%,rgba(232,235,243,.12) 76%,rgba(232,235,243,0))}
 
 </style>
 </head>
@@ -813,9 +818,9 @@ V.habit=()=>{const h=byId(S.id),t=T(),m=L.parts(t),a=L.toDay(m.y,m.m,1),z=L.toDa
   <div class="nums"><div class="mid">${s}<small>${w?`${pl(s,'тиждень','тижні','тижнів')} поспіль`:`${pl(s,'день','дні','днів')} поспіль`}</small></div><div class="mid">${b}<small>рекорд</small></div><div class="mid">${n}<small>${pl(n,'позначка','позначки','позначок')}</small></div></div>
   ${calendar(a,z,h,'tight',false)}<p class="sub center" style="margin:12px 0">Натисни на день, щоб виправити позначку</p></div>`};
 
-V.settings=()=>{const n=H().filter(L.archived).length;const row=(i,a,t,c='')=>`<button class="line glass" data-act="${a}">${ic(i)}<span class="grow">${t}</span>${c}${ic('next')}</button>`;
+V.settings=()=>{const n=H().filter(L.archived).length;const row=(i,a,t,c='',end=ic('next'),more='')=>`<button class="line glass" data-act="${a}" ${more}>${ic(i)}<span class="grow">${t}</span>${c}${end}</button>`;
   return`<div class="page free quiet">${round('back','back','Назад')}<i data-spot="deco" data-c="lilac" data-d="270" style="position:absolute;right:75px;top:95px"></i><h1 tabindex="-1" style="margin:14px 0 22px">Налаштування</h1>
-  <div style="display:grid;gap:8px">${row('me','who','Ім’я',DB.user?.name?`<span class="tag glass" style="max-width:150px;overflow:hidden">${esc(DB.user.name)}</span>`:'')}${row('wave','motion','Анімації',`<span class="tag glass">${calm.matches?'вимкнено':'увімкнено'}</span>`)}${row('box','arch','Архів звичок',n?`<span class="tag glass">${n}</span>`:'')}${row('save','copy','Зберегти копію')}${row('down','load','Завантажити з копії')}</div>
+  <div style="display:grid;gap:8px">${row('me','who','Ім’я',DB.user?.name?`<span class="tag glass" style="max-width:150px;overflow:hidden">${esc(DB.user.name)}</span>`:'',ic('edit'))}${row('wave','motion','Анімації','','<span class="switch"><i></i></span>',`role="switch" aria-checked="${!calm.matches}"`)}${row('box','arch','Архів звичок',n?`<span class="tag glass">${n}</span>`:'')}${row('save','copy','Зберегти копію')}${row('down','load','Завантажити з копії')}</div>
   <p class="sub" style="margin:16px 20px">${DB.copy==null?'Копії поки немає':`Остання копія: ${DB.copy===T()?'сьогодні':dm(DB.copy)}`}</p>
   <p class="sub center" style="margin-top:auto;padding:0 0 64px">Усі звички й позначки зберігаються лише на цьому телефоні. Зберігай копію, щоб не втратити їх, коли зміниш телефон.</p></div>`};
 V.arch=()=>{const list=H().filter(L.archived);
@@ -1000,7 +1005,7 @@ const A={
   archive:v=>{const t=T();if(change(()=>{byId(v).off.push({from:t,to:null})})){root('today');toast('Прибрано в архів','Повернути',()=>A.unarch(v))}},
   unarch:v=>{if(change(()=>{const h=byId(v),o=h.off.find(x=>x.to==null);if(o){o.to=T();if(o.to<=o.from)h.off.splice(h.off.indexOf(o),1)}})){render();if(S.view==='arch')toast('Звичка повернулася')}},
   kill:v=>{const h=byId(v);sheet({title:`Видалити «${esc(h.name)}»?`,text:'Усі її позначки зникнуть і зі статистики. Повернути їх не вдасться.',main:['Видалити назавжди',()=>{closeSheet();if(change(()=>{DB.habits=H().filter(x=>x.id!==v);if(S.filter===v)S.filter=null}))render()}],second:['Залишити в архіві',closeSheet]})},
-  motion(){motion=calm.matches?'on':'off';try{localStorage.setItem('teplo.motion',motion)}catch(e){}setCalm();render()},
+  motion(){motion=calm.matches?'on':'off';try{localStorage.setItem('teplo.motion',motion)}catch(e){}setCalm();view.querySelector('[data-act=motion]')?.setAttribute('aria-checked',!calm.matches);Field.sync(gather())}, // in place, so the knob slides
   back,settings:()=>go('settings'),arch:()=>go('arch'),
   color:v=>{S.form.color=v;render()},kind:v=>{const K=['daily','days','week'],a=K.indexOf(S.form.kind),was=$('#plan').cloneNode(true);if(a==v)return;S.form.kind=K[v];render();swapPlan(was,v>a?1:-1)},
   wd:v=>{const f=S.form,i=+v;f.days=f.days.includes(i)?f.days.filter(x=>x!==i):[...f.days,i];view.querySelector(`[data-act=wd][data-v="${i}"]`).setAttribute('aria-pressed',f.days.includes(i));patch()},
