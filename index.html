@@ -283,11 +283,13 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pickrow .face{opacity:.8;stroke-width:1.15;transition:opacity .4s}.pickrow [aria-checked=true] .face{opacity:1}
 .pickrow .blob{width:52px;height:52px;margin:-26px}
 .moodpill{margin:12px 0 2px;height:52px;font-size:15px;color:var(--ink);position:relative;z-index:1}.moodpill .blob{left:32px;width:46px;height:46px;margin:-23px}.moodpill .face{position:relative;width:24px;height:24px;stroke-width:1.6;color:var(--ink)!important}
-.closed .moodpill{margin:12px 0 0}
+.closed .moodpill{margin:12px 0 0}.moodpill+.tlist{margin-top:8px}
 .moodbig{position:relative;width:84px;height:84px;flex:none;display:grid;place-items:center}.moodbig .blob{width:104px;height:104px;margin:-52px}.moodbig .face{position:relative}
 .mcal .c{height:60px}.mcal .c .blob{top:24px;width:56px;height:56px;margin:-28px}.mcal .c .face{position:absolute;left:50%;top:10px;margin-left:-14px;stroke-width:1.5}
 .mcal .c:has(.blob,.face)>span{position:absolute;bottom:0;font-size:11px;line-height:14px;color:var(--ink3)}.mcal .c.now>span{text-decoration:underline;text-underline-offset:4px}
-.legend{display:grid;grid-template-columns:repeat(5,1fr);padding-top:14px}.legend span{position:relative;padding-top:32px;text-align:center;font:400 12px/16px var(--text);color:var(--ink3)}.legend .blob{top:16px;width:34px;height:34px;margin:-17px}
+.pickrow.b{grid-template-columns:repeat(3,1fr)}
+.legend{display:grid;grid-template-columns:repeat(3,1fr);padding-top:14px}.legend span{position:relative;padding-top:32px;text-align:center;font:400 12px/16px var(--text);color:var(--ink3)}.legend .blob{top:16px;width:34px;height:34px;margin:-17px}
+.bigplus{width:76px;height:76px;position:absolute;left:50%;top:50%;margin:-38px}.bigplus svg.i{width:28px;height:28px}
 
 </style>
 </head>
@@ -391,8 +393,8 @@ const Logic=(()=>{
           return{since:p.since,kind:'daily'}});
         return{id:String(h.id).replace(/[^\w-]/g,'')||Math.random().toString(36).slice(2),name:h.name.trim().slice(0,40),color:COLORS.includes(h.color)?h.color:'orange',from:h.from,plans,off:(h.off||[]).filter(x=>int(x.from)).map(x=>({from:x.from,to:int(x.to)?x.to:null})),done:marks(h.done),skip:marks(h.skip)}});
       const tasks=(Array.isArray(o.tasks)?o.tasks:[]).filter(k=>k&&typeof k.text==='string'&&k.text.trim()&&int(k.day)).map(k=>({id:String(k.id).replace(/[^\w-]/g,'')||Math.random().toString(36).slice(2),text:k.text.trim().slice(0,120),color:COLORS.includes(k.color)?k.color:'orange',day:k.day,done:int(k.done)?k.done:null}));
-      // mood: {day: {m: face 1..5, b: body colour 1..5}}
-      const mood={};for(const[k,x]of Object.entries(o.mood||{}))if(/^\d{4,6}$/.test(k)&&x){const one=v=>int(v)&&v>0&&v<6?v:null,m=one(x.m),b=one(x.b);if(m||b)mood[k]={m,b}}
+      // mood: {day: {m: face 1..5, b: body 1 bad, 3 fine, 5 great}}. The first version had five body colours: 2 becomes 1, 4 becomes 5
+      const mood={};for(const[k,x]of Object.entries(o.mood||{}))if(/^\d{4,6}$/.test(k)&&x){const one=v=>int(v)&&v>0&&v<6?v:null,m=one(x.m),y=one(x.b),b=y&&(y<3?1:y>3?5:3);if(m||b)mood[k]={m,b}}
       return{app:'teplo',v:1,habits,tasks,mood,copy:int(o.copy)?o.copy:null,user:o.user&&typeof o.user.name==='string'?{name:o.user.name.trim().slice(0,24),call:typeof o.user.call==='string'&&o.user.call.trim()?o.user.call.trim().slice(0,24):null}:null};
     }catch(e){return null}
   };
@@ -792,7 +794,7 @@ V.today=()=>{
       <h2 style="font-size:${me()?`min(30px,${(W-48)/(me().length+1)/.6}px)`:'30px'}">Усе зроблено${me()?`,<br>${esc(me())}!`:'!'}</h2><p class="sub center nth">${n}-й повний день у ${MIN[m.m]}</p>
       <p class="center"><button class="chip glass" data-act="open">Показати звички</button></p></div>`}
   if(!list.length){const next=nextDue(d);
-    return`<div class="page">${head}<div class="week">${strip}</div><div style="padding-top:${app.clientHeight*.17}px;position:relative"><i data-spot="rest" data-c="lilac" data-d="${W*1.15}" data-o=".5" style="position:absolute;left:50%;top:75%"></i>
+    return`<div class="page">${head}<div class="week">${strip}</div>${!past&&moodWaits()?moodPill():''}<div style="padding-top:${app.clientHeight*.17}px;position:relative"><i data-spot="rest" data-c="lilac" data-d="${W*1.15}" data-o=".5" style="position:absolute;left:50%;top:75%"></i>
     <h2>${past?'Був відпочинок':'Сьогодні відпочинок'}</h2><p class="body" style="margin-top:8px">За планом нічого немає.${next&&!past?`<br>Наступна звичка ${next}.`:''}</p></div>${past?back2today():''}</div>`}
   const pill=!past&&moodWaits()?moodPill():'',top=app.querySelector('#probe').offsetTop+10+65+14+58+(pill?66:0),room=app.clientHeight-top-(past||opened?150:112),sc=scatter(list,W,room);
   return`<div class="page">${head}<div class="week">${strip}</div>${pill}<div class="sky" style="height:${sc.h}px;margin:0 -24px">${list.map((h,i)=>{const p=sc.at[i],on=!!h.done[d],sk=!!h.skip[d];
@@ -862,19 +864,19 @@ const calendar=(a,z,h,cls,wds=true)=>{const t=T();let n=0;
     return x>t?`<span class="c">${no}</span>`:`<button class="c ${has?'has':h&&L.due(h,x)?'':'off'}" data-act="${h?'fix':'day'}" data-v="${x}" aria-label="${dm(x)}${say}">${mark}<span>${no}${h&&h.skip[x]?'·':''}</span></button>`}).join('')}</div>`};
 
 /* ---------- mood: once a day, a face for the soul and a colour for the body ----------
-   Both live in one cloud: the colour goes from cold (no strength) to warm (full of it). */
+   Both live in one cloud: yellow is great, blue is fine, red is bad (the person's choice). */
 const FACE=[null,['дуже важко',-4.2],['сумно',-2.2],['спокійно',0],['добре',3],['чудово',5.5]];
-const BODY=[null,['без сил','indigo'],['втома','blue'],['рівно','green'],['бадьоро','yellow'],['повно сил','orange']];
+const BODY={1:['погано','orange'],3:['нормально','blue'],5:['круто','yellow']};
 const face=(n,size=26)=>{const k=FACE[n][1],y=12.6-k*.28,eye=n===5?'<path d="M5.4 7.9Q6.8 5.9 8.2 7.9M11.8 7.9Q13.2 5.9 14.6 7.9"/>':n===1?'<path d="M5.5 7.1 8 8M14.5 7.1 12 8"/>':'<path d="M6.8 7.2V7.9M13.2 7.2V7.9"/>';
   return`<svg class="i face" viewBox="0 0 20 20" aria-hidden="true" style="width:${size}px;height:${size}px">${eye}<path d="M5.8 ${y.toFixed(2)}Q10 ${(y+k).toFixed(2)} 14.2 ${y.toFixed(2)}"/></svg>`};
 const moodOf=d=>DB.mood[d]||{m:null,b:null},moodFull=d=>{const x=moodOf(d);return!!(x.m&&x.b)};
 let askedDay=null;const asked=()=>{if(askedDay===T())return true;if(DEMO)return false;try{return localStorage.getItem('teplo.mood')===String(T())}catch(e){return false}};
 const markAsked=()=>{askedDay=T();if(!DEMO)try{localStorage.setItem('teplo.mood',String(T()))}catch(e){}};
-// stays on the habits screen after the first mark of the day until both answers are given
-const moodWaits=()=>!moodFull(T())&&H().some(h=>h.done[T()]);
-const moodPill=()=>`<button class="line glass moodpill" data-act="mood" data-v="${T()}"><i class="blob" style="--c:${RGB[BODY[moodOf(T()).b||4][1]]};--n:0"></i>${face(moodOf(T()).m||4,24)}<span class="grow">Як ти сьогодні?</span>${ic('next')}</button>`;
+// stays at the top of today's habits and tasks from the morning until both answers are given
+const moodWaits=()=>!moodFull(T())&&active().length>0;
+const moodPill=()=>`<button class="line glass moodpill" data-act="mood" data-v="${T()}"><i class="blob" style="--c:${RGB[BODY[moodOf(T()).b||5][1]]};--n:0"></i>${face(moodOf(T()).m||4,24)}<span class="grow">Як ти сьогодні?</span>${ic('next')}</button>`;
 V.mood=()=>{const d=S.form.day,x=moodOf(d),W=app.clientWidth,now=d===T();
-  const row=(kind,list,cur,cell)=>`<div class="pickrow" role="radiogroup" aria-label="${kind==='m'?'Настрій':'Тіло'}">${list.slice(1).map((q,i)=>`<button role="radio" data-act="feel" data-v="${kind}${i+1}" aria-checked="${cur===i+1}" aria-label="${q[0]}" ${kind==='b'?`style="--c:${RGB[q[1]]}"`:''}>${cell(i+1)}</button>`).join('')}</div>`;
+  const row=(kind,list,cur,cell)=>`<div class="pickrow ${kind}" role="radiogroup" aria-label="${kind==='m'?'Настрій':'Тіло'}">${Object.keys(list).filter(i=>list[i]).map(i=>[list[i],+i]).map(([q,i])=>`<button role="radio" data-act="feel" data-v="${kind}${i}" aria-checked="${cur===i}" aria-label="${q[0]}" ${kind==='b'?`style="--c:${RGB[q[1]]}"`:''}>${cell(i)}</button>`).join('')}</div>`;
   return`<div class="page free">${round('close','back','Закрити')}
   <div class="moodsky"><i data-spot="mood" data-c="${x.b?BODY[x.b][1]:'lilac'}" data-d="${Math.min(W*.86,app.clientHeight*.46)}" data-k=".35" data-o="${x.b?1:.4}" style="position:absolute;left:50%;top:50%"></i><div data-follow="mood" id="bigface">${x.m?face(x.m,Math.min(150,app.clientHeight*.19)):''}</div></div>
   <h2 tabindex="-1">${now?'Як ти сьогодні?':`Як було ${near(d)}?`}</h2>
@@ -888,7 +890,7 @@ V.moods=()=>{const t=T(),d=S.ref??t,p=L.parts(d),a=L.toDay(p.y,p.m,1),z=L.toDay(
   ${set.length?`<div class="row" style="gap:18px;margin:4px 0 18px"><span class="moodbig"><i class="blob" style="--c:${RGB[BODY[b][1]]};--n:0"></i>${face(m,46)}</span><div><h3>Найчастіше ${FACE[m][0]}</h3><p class="sub">тіло: ${BODY[b][0]}, ${set.length} ${pl(set.length,'позначка','позначки','позначок')}</p></div></div>`:`<p class="sub" style="margin:4px 0 18px">${z>=t?'Познач сьогоднішній день, і місяць почне наповнюватися.':'Цього місяця позначок немає.'}</p>`}
   <div class="cal mcal pop">${WD.map(w=>`<span class="wd">${w.toUpperCase()}</span>`).join('')}${'<span></span>'.repeat(L.wd(a))}${Array.from({length:z-a+1},(_,i)=>{const x=a+i,q=moodOf(x),any=q.m||q.b;
     return x>t?`<span class="c">${i+1}</span>`:`<button class="c ${any?'has':x===t?'has now':'off'}" data-act="mood" data-v="${x}" aria-label="${dm(x)}${any?`: ${[q.m&&FACE[q.m][0],q.b&&'тіло '+BODY[q.b][0]].filter(Boolean).join(', ')}`:', без позначки'}">${q.b?`<i class="blob" style="--c:${RGB[BODY[q.b][1]]};--n:${i}"></i>`:''}${q.m?face(q.m,28):''}<span>${i+1}</span></button>`}).join('')}</div>
-  <div class="legend" style="margin-top:auto">${BODY.slice(1).map(q=>`<span><i class="blob" style="--c:${RGB[q[1]]};--n:0"></i>${q[0]}</span>`).join('')}</div><p class="sub center" style="padding:10px 0 8px">Колір це тіло, обличчя це настрій</p></div>`};
+  <div class="legend" style="margin-top:auto">${Object.values(BODY).map(q=>`<span><i class="blob" style="--c:${RGB[q[1]]};--n:0"></i>${q[0]}</span>`).join('')}</div><p class="sub center" style="padding:10px 0 8px">Колір це тіло, обличчя це настрій</p></div>`};
 
 /* ---------- tasks: their own window, apart from the habits ---------- */
 const K=()=>DB.tasks,taskById=id=>K().find(k=>k.id===id);
@@ -909,16 +911,19 @@ V.tasks=()=>{
   const head=`<div class="row between" style="min-height:56px"><h1 tabindex="-1">Задачі</h1>${all.length?ring(done/all.length,56,{key:'tasks',t:4.6,b:8.5,inner:`<span class="mono">${done}/${all.length}</span>`}):''}</div>`;
   const title=S.tper===0?`${WDL[L.wd(d)]}, ${dm(d)}`:S.tper===1?(q.m===r.m?`${q.d} — ${r.d} ${MG[r.m]}`:`${dm(a)} — ${dm(z)}`):`${MN[p.m]} ${p.y}`;
   const nav=chead(title,a>first,true).replace('data-act="prev"','data-act="tprev"').replace('data-act="next"','data-act="tnext"');
-  let body='';
+  let body='';const ask=S.tper===0&&d===t&&moodWaits();
   if(S.tper===0){const list=L.tasksOn(K(),d,t),full=list.length>0&&done===list.length;
-    if(!list.length)body=`<div style="position:relative;padding-top:${app.clientHeight*.13}px"><i data-spot="ta" data-c="blue" data-d="${W*.82}" data-o=".55" style="position:absolute;left:26%;top:52%"></i><i data-spot="tb" data-c="lilac" data-d="${W*.78}" data-o=".6" style="position:absolute;left:76%;top:62%"></i><i data-spot="tc" data-c="yellow" data-d="${W*.7}" data-o=".6" style="position:absolute;left:52%;top:128%"></i><h2>${d<t?'Тут порожньо':'Вільний день'}</h2><p class="body" style="margin-top:8px">${d<t?'У цей день задачі не закривали.':'Додай задачу кнопкою з плюсом.<br>Не встигнеш, вона перейде на наступний день.'}</p>${movedNote(d).replace('moved','center')}</div>`;
+    if(!list.length){const sky=Math.max(130,Math.min(270,app.clientHeight*(d<t?.2:.31)-(ask?40:0)));
+      body=`<div><div style="position:relative;height:${sky}px"><i data-spot="ta" data-c="blue" data-d="${W*.82}" data-o=".55" style="position:absolute;left:26%;top:44%"></i><i data-spot="tb" data-c="lilac" data-d="${W*.78}" data-o=".6" style="position:absolute;left:76%;top:50%"></i><i data-spot="tc" data-c="yellow" data-d="${W*.7}" data-o=".6" style="position:absolute;left:52%;top:104%"></i>
+      ${d<t?'':`<button class="round glass breathe bigplus" data-act="addto" data-v="${d}" aria-label="Додати задачу">${ic('plus')}</button>`}</div>
+      <h2>${d<t?'Тут порожньо':'Вільний день'}</h2><p class="body" style="margin-top:8px">${d<t?'У цей день задачі не закривали.':'Додай першу задачу. Не встигнеш, вона перейде на наступний день.'}</p>${movedNote(d).replace('moved','center')}</div>`}
     else{const n=Math.min(list.length,8),u=W/393*.44,fg=full&&d===t&&list.length<7?Figures.petals(n):null; // the finished day blooms under the list
       body=`<div class="tlist">${list.map(taskRow).join('')}${movedNote(d)}</div>${fg?`<div class="bloom" style="height:${290*u/.44*.62}px">${fg.p.map(([x,y,s],i)=>`<i data-spot="${list[i].id}" data-c="${list[i].color}" data-d="${s*u*(n>2?1.55:1.1)}" data-k=".3" data-mv="${fg.mv}" data-dx="${x*u}" data-dy="${y*u}" style="position:absolute;left:calc(50% + ${x*u}px);top:calc(50% + ${y*u}px)"></i>`).join('')}</div><p class="body">На сьогодні все</p>`:''}`}}
   if(S.tper===1)body=`<div>${WD.map((_,i)=>dayBox(a+i)).join('')}</div>`;
   if(S.tper===2)body=`<div class="cal tcal pop">${WD.map(w=>`<span class="wd">${w.toUpperCase()}</span>`).join('')}${'<span></span>'.repeat(L.wd(a))}${Array.from({length:z-a+1},(_,i)=>{const x=a+i,l=L.tasksOn(K(),x,t),n=Math.min(l.length,3);
     return`<button class="c ${x===t?'has now':x>t||l.length?'has':'off'}" data-act="tpick" data-v="${x}" aria-pressed="${x===d}" aria-label="${dm(x)}${l.length?`, ${l.length} ${pl(l.length,'задача','задачі','задач')}`:''}">${l.slice(0,3).map((k,j)=>`<i class="blob" style="--c:${RGB[k.color]};--n:${i};--x:${(j-(n-1)/2)*13}px;--y:${n>1&&j%2?-5:n>1?4:0}px;--o:${k.done!=null?1:.45}"></i>`).join('')}<span>${i+1}</span></button>`}).join('')}</div>${dayBox(d,true)}`;
   const away=t<a||t>z||S.tper===2&&d!==t;
-  return`<div class="page">${head}<div style="margin-top:8px">${seg('tper',['День','Тиждень','Місяць'],S.tper,'tper')}</div>${nav}${body}${away?`<div style="height:52px"></div><button class="chip glass float-now" data-act="tnow">До сьогодні</button>`:''}</div>`};
+  return`<div class="page">${head}<div style="margin-top:8px">${seg('tper',['День','Тиждень','Місяць'],S.tper,'tper')}</div>${nav}${ask?moodPill():''}${body}${away?`<div style="height:52px"></div><button class="chip glass float-now" data-act="tnow">До сьогодні</button>`:''}</div>`};
 const taskOk=f=>!!f.text.trim();
 const taskBtn=f=>f.old?'Зберегти':`Додати на ${near(f.day)}`;
 V.task=()=>{const f=S.form,t=T(),W=app.clientWidth,p=L.parts(f.month),a=L.toDay(p.y,p.m,1),z=L.toDay(p.y,p.m+1,1)-1;
@@ -1185,7 +1190,7 @@ function demo(){const q=params.get('day')?.split('-').map(Number);demoDay=q?L.to
   const mk=(id,name,color,plan,done)=>({id,name,color,from:a,plans:[{...plan,since:a}],off:[],done,skip:{}});
   DB={app:'teplo',v:1,copy:t-3,user:{name:'Таня',call:null},habits:[mk('d1','Зарядка','orange',{kind:'daily'},m([3,6,16])),mk('d2','Читати','yellow',{kind:'daily'},m([5,12,15])),mk('d3','Без цукру','blue',{kind:'daily'},m([9,11,19,22])),mk('d4','Англійська','green',{kind:'week',n:3},only([1,3,4,7,9,10,14,16,17,21,22])),mk('d5','Лягти до 23:30','lilac',{kind:'days',days:[0,1,2,3,4]},only([1,3,4,7,8,9,10,15,17,22]))],
   tasks:[['Записатися до лікаря',-2,null],['Купити квитки додому',0,null],['Забрати посилку',0,0],['Відповісти Олені',0,null],['Полити квіти',-1,-1],['Оплатити інтернет',-3,-2],['Подзвонити мамі',1,null],['Здати звіт',1,null],['Прибрати на балконі',3,null],['День народження Марка: подарунок',6,null],['Стоматолог о 10:30',9,null]].map(([text,d,x],i)=>({id:'k'+i,text,color:L.COLORS[i%8],day:t+d,done:x==null?null:t+x})),
-  mood:Object.fromEntries(['33','43','44','22','32','','55','54','44','43','21','32','34','','45','55','44','33','12','23','44','54'].map((q,i)=>[a+i,{m:+q[0],b:+q[1]}]).filter(q=>q[1].m))}}
+  mood:Object.fromEntries(['33','43','44','22','32','','55','54','44','43','21','32','34','','45','55','44','33','12','23','44','54'].map((q,i)=>[a+i,{m:+q[0],b:+q[1]<3?1:+q[1]>3?5:3}]).filter(q=>q[1].m))}}
 if(DEMO)demo();else load();
 let webOk=false;try{webOk=!!localStorage.getItem('teplo.web')}catch(e){}
 if(!DEMO&&ios()&&!standalone()&&!webOk&&!H().length)S.view='install';
